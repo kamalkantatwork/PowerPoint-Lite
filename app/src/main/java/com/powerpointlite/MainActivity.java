@@ -360,7 +360,11 @@ public class MainActivity extends Activity {
                 pageCanvas.drawRect(0,0,1280,14,accent);
                 Slide slide=slides.get(i);
                 titlePaint.setColor(slide.titleColor);
+                titlePaint.setTypeface(Typeface.create("sans-serif-medium",slide.titleBold?Typeface.BOLD:Typeface.NORMAL));
+                titlePaint.setTextSize(42f*slide.titleScale/100f);
                 bodyPaint.setColor(slide.bodyColor);
+                bodyPaint.setTypeface(Typeface.create("sans-serif",(slide.bodyBold?Typeface.BOLD:0)|(slide.bodyItalic?Typeface.ITALIC:0)));
+                bodyPaint.setTextSize(25f*slide.bodyScale/100f);
                 String heading=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
                 titlePaint.setTextAlign(paintAlign(slide.titleAlignment));
                 float titleX=alignmentX(slide.titleAlignment,82,1198);

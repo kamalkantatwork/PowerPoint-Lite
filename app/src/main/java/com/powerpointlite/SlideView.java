@@ -48,11 +48,17 @@ public class SlideView extends View {
 
     public void setSlide(Slide s, int number, int count) {
         slide = s; slideNumber = number; slideCount = count; selectedShapeIndex=-1; movingShape=false; resizingShape=false;
+        if(slideImage!=null && !slideImage.isRecycled()) slideImage.recycle();
         slideImage=null;
         if(s.imagePath!=null && !s.imagePath.isEmpty()) {
-            BitmapFactory.Options options=new BitmapFactory.Options();
-            options.inSampleSize=2;
-            slideImage=BitmapFactory.decodeFile(s.imagePath,options);
+            BitmapFactory.Options bounds=new BitmapFactory.Options(); bounds.inJustDecodeBounds=true;
+            BitmapFactory.decodeFile(s.imagePath,bounds);
+            if(bounds.outWidth>0 && bounds.outHeight>0) {
+                int sample=1;
+                while(bounds.outWidth/sample>1800 || bounds.outHeight/sample>1200) sample*=2;
+                BitmapFactory.Options options=new BitmapFactory.Options(); options.inSampleSize=sample;
+                slideImage=BitmapFactory.decodeFile(s.imagePath,options);
+            }
         }
         ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate();
     }
