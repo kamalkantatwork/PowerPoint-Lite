@@ -63,7 +63,9 @@ public class MainActivity extends Activity {
         left.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         work.addView(left,new LinearLayout.LayoutParams(0,-1,0.25f));
         LinearLayout stage=new LinearLayout(this); stage.setGravity(Gravity.CENTER); stage.setPadding(10,8,8,8);
-        canvas=new SlideView(this); stage.addView(canvas,new LinearLayout.LayoutParams(-1,-1));
+        canvas=new SlideView(this);
+        canvas.setOnShapeChangedListener(()->autoSave());
+        stage.addView(canvas,new LinearLayout.LayoutParams(-1,-1));
         work.addView(stage,new LinearLayout.LayoutParams(0,-1,0.75f));
         root.addView(work,new LinearLayout.LayoutParams(-1,0,1));
 
@@ -71,7 +73,7 @@ public class MainActivity extends Activity {
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
         actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage);
-        actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape);
+        actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -388,6 +390,11 @@ public class MainActivity extends Activity {
                 refresh();autoSave();toast(types[n]+" added.");
             }).show();
         }).show();
+    }
+
+    private void deleteSelectedShape() {
+        if(canvas.deleteSelectedShape()) toast("Selected shape deleted.");
+        else toast("Select a shape first. Switch to Normal mode, then tap a shape.");
     }
 
     private void chooseLayout() {
