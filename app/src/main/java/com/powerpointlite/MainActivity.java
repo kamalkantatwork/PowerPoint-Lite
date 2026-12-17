@@ -36,27 +36,35 @@ public class MainActivity extends Activity {
         buildUi(); applyTheme(); refresh();
     }
     private void buildUi() {
-        root=new LinearLayout(this); root.setOrientation(1);
-        top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(4,2,4,2);
-        brand=new TextView(this); brand.setText(" PowerPoint Lite"); brand.setTextSize(18); brand.setTypeface(null,1);
-        top.addView(brand,new LinearLayout.LayoutParams(0,50,1));
-        topButton("New",this::newDeck); topButton("Open",this::openSaved); topButton("Save",this::saveDeck); topButton("PPTX",this::openPptx);
-        themeButton=button("Dark"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
-        presentButton=button("Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
-        root.addView(top);
-        LinearLayout work=new LinearLayout(this); work.setOrientation(0);
-        left=new LinearLayout(this); left.setOrientation(1); left.setPadding(5,5,5,5);
-        TextView label=new TextView(this); label.setText("Slides"); label.setTextSize(16); label.setTypeface(null,1); left.addView(label);
+        root=new LinearLayout(this); root.setOrientation(1); root.setPadding(8,6,8,6);
+        top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(10,4,10,4);
+        brand=new TextView(this); brand.setText("  POWERPOINT LITE"); brand.setTextSize(17); brand.setTypeface(null,1);
+        top.addView(brand,new LinearLayout.LayoutParams(0,54,1));
+        topButton("＋ New",this::newDeck); topButton("▣ Open",this::openSaved);
+        topButton("Save",this::saveDeck); topButton("Import",this::openPptx);
+        themeButton=button("☾"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
+        presentButton=button("▶ Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
+        root.addView(top,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout work=new LinearLayout(this); work.setOrientation(0); work.setPadding(0,8,0,8);
+        left=new LinearLayout(this); left.setOrientation(1); left.setPadding(9,9,9,9);
+        TextView label=new TextView(this); label.setText("SLIDES"); label.setTextSize(12); label.setTypeface(null,1);
+        label.setPadding(8,4,4,10); left.addView(label);
         ScrollView scroll=new ScrollView(this); thumbs=new LinearLayout(this); thumbs.setOrientation(1); scroll.addView(thumbs);
         left.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        work.addView(left,new LinearLayout.LayoutParams(0,-1,0.27f));
-        canvas=new SlideView(this); work.addView(canvas,new LinearLayout.LayoutParams(0,-1,0.73f));
+        work.addView(left,new LinearLayout.LayoutParams(0,-1,0.25f));
+        LinearLayout stage=new LinearLayout(this); stage.setGravity(Gravity.CENTER); stage.setPadding(10,8,8,8);
+        canvas=new SlideView(this); stage.addView(canvas,new LinearLayout.LayoutParams(-1,-1));
+        work.addView(stage,new LinearLayout.LayoutParams(0,-1,0.75f));
         root.addView(work,new LinearLayout.LayoutParams(-1,0,1));
-        actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setPadding(3,1,3,1);
-        actionButton("Add slide",this::addSlide); actionButton("Edit slide",this::editSlide);
-        actionButton("Duplicate",this::duplicateSlide); actionButton("Delete",this::deleteSlide); root.addView(actions);
+
+        actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,5,4,5);
+        actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
+        actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
+        root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
-        tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(3,1,3,1);
+        tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(5,4,5,4);
         toolButton("Pointer",()->canvas.setTool(SlideView.Tool.LASER));
         toolButton("Pen",()->canvas.setTool(SlideView.Tool.PEN));
         toolButton("Highlight",()->canvas.setTool(SlideView.Tool.HIGHLIGHTER));
@@ -64,16 +72,20 @@ public class MainActivity extends Activity {
         toolButton("Magnify",()->canvas.setTool(SlideView.Tool.MAGNIFIER));
         toolButton("Blackboard",()->canvas.setTool(SlideView.Tool.BLACKBOARD));
         toolButton("Whiteboard",()->canvas.setTool(SlideView.Tool.WHITEBOARD));
-        toolButton("Reveal",()->canvas.toggleReveal()); toolButton("Clear ink",()->canvas.clearInk());
+        toolButton("Reveal",()->canvas.toggleReveal()); toolButton("Clear",()->canvas.clearInk());
         toolButton("Timer",this::chooseTimer); toolButton("Normal",()->canvas.setTool(SlideView.Tool.NONE));
-        hs.addView(tools); root.addView(hs);
-        status=new TextView(this); status.setTextSize(11); status.setPadding(9,2,9,4); root.addView(status);
+        hs.addView(tools); root.addView(hs,new LinearLayout.LayoutParams(-1,-2));
+        status=new TextView(this); status.setTextSize(11); status.setPadding(10,5,10,2); root.addView(status);
         setContentView(root);
     }
     private Button button(String s) {
-        Button b=new Button(this); b.setText(s); b.setTextSize(11); b.setAllCaps(false); b.setTextColor(Color.WHITE);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3157D5));
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,43); p.setMargins(2,1,2,1); b.setLayoutParams(p); return b;
+        Button b=new Button(this); b.setText(s); b.setTextSize(11); b.setAllCaps(false);
+        b.setTextColor(darkMode?0xFFF8FAFC:0xFF1E293B);
+        android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();
+        shape.setColor(darkMode?0xFF334155:0xFFE7EDF7); shape.setCornerRadius(14);
+        shape.setStroke(1,darkMode?0xFF475569:0xFFD4DCE9); b.setBackground(shape);
+        b.setPadding(9,2,9,2);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,42); p.setMargins(3,2,3,2); b.setLayoutParams(p); return b;
     }
     private void topButton(String s,Runnable r) { Button b=button(s); b.setOnClickListener(v->r.run()); top.addView(b); }
     private void actionButton(String s,Runnable r) { Button b=button(s); b.setOnClickListener(v->r.run()); actions.addView(b); }
@@ -84,15 +96,18 @@ public class MainActivity extends Activity {
         for(int i=0;i<slides.size();i++) {
             final int n=i; String title=slides.get(i).title;
             if(title==null||title.trim().isEmpty()) title="Untitled";
-            if(title.length()>20) title=title.substring(0,19)+"…";
-            Button t=button((i==current?"▶ ":"")+(i+1)+". "+title);
-            t.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
-            t.setBackgroundTintList(android.content.res.ColorStateList.valueOf(i==current?0xFF2346A8:(darkMode?0xFF374151:0xFF64748B)));
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,52); p.setMargins(1,3,1,3); thumbs.addView(t,p);
-            t.setOnClickListener(v->{current=n;refresh();});
+            if(title.length()>22) title=title.substring(0,21)+"…";
+            LinearLayout card=new LinearLayout(this); card.setOrientation(1); card.setPadding(5,5,5,5);
+            card.setBackgroundColor(i==current?(darkMode?0xFF263B64:0xFFDCE8FF):(darkMode?0xFF263244:0xFFF8FAFC));
+            TextView number=new TextView(this); number.setText((i==current?"●  ":"")+"SLIDE "+(i+1)); number.setTextSize(10);
+            number.setTextColor(darkMode?0xFFCBD5E1:0xFF64748B); card.addView(number);
+            TextView preview=new TextView(this); preview.setText(title); preview.setTextSize(12); preview.setTypeface(null,1);
+            preview.setTextColor(darkMode?Color.WHITE:0xFF172033); preview.setMaxLines(2); preview.setPadding(3,5,3,5); card.addView(preview);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,74); p.setMargins(2,4,2,4); thumbs.addView(card,p);
+            card.setOnClickListener(v->{current=n;refresh();});
         }
         canvas.setSlide(slides.get(current),current+1,slides.size());
-        status.setText("Slide "+(current+1)+" of "+slides.size()+(currentFile==null?" • Unsaved":" • "+currentFile));
+        status.setText("  Slide "+(current+1)+" of "+slides.size()+(currentFile==null?"     •     Unsaved":"     •     "+currentFile));
     }
     private void addSlide() {
         Slide s=new Slide("New slide"); s.paragraphs.add("Add your text here.");
@@ -172,10 +187,15 @@ public class MainActivity extends Activity {
         applyTheme();refresh();toast(darkMode?"Dark Mode on":"Light Mode on");
     }
     private void applyTheme() {
-        root.setBackgroundColor(darkMode?0xFF111827:0xFFEEF2F8);top.setBackgroundColor(darkMode?0xFF182234:0xFF101828);
-        left.setBackgroundColor(darkMode?0xFF1F2937:0xFFE2E8F0);actions.setBackgroundColor(darkMode?0xFF182234:0xFF101828);
-        tools.setBackgroundColor(darkMode?0xFF182234:0xFF101828);brand.setTextColor(Color.WHITE);
-        status.setTextColor(darkMode?0xFFD1D5DB:0xFF475569);themeButton.setText(darkMode?"Light":"Dark");canvas.setDarkMode(darkMode);
+        root.setBackgroundColor(darkMode?0xFF0B1220:0xFFF1F4F9);
+        top.setBackgroundColor(darkMode?0xFF111C2E:Color.WHITE);
+        left.setBackgroundColor(darkMode?0xFF172235:0xFFE8EDF5);
+        actions.setBackgroundColor(darkMode?0xFF111C2E:Color.WHITE);
+        tools.setBackgroundColor(darkMode?0xFF111C2E:0xFFE8EDF5);
+        brand.setTextColor(darkMode?Color.WHITE:0xFF172033);
+        status.setTextColor(darkMode?0xFFB8C4D6:0xFF64748B);
+        themeButton.setText(darkMode?"☀":"☾");
+        canvas.setDarkMode(darkMode);
     }
     private void openPptx() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
