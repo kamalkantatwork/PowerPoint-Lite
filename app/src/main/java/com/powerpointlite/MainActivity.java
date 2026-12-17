@@ -276,9 +276,9 @@ public class MainActivity extends Activity {
         PdfDocument pdf=new PdfDocument();
         try {
             Paint titlePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            titlePaint.setColor(slides.get(i).titleColor); titlePaint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); titlePaint.setTextSize(42);
+            titlePaint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); titlePaint.setTextSize(42);
             Paint bodyPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            bodyPaint.setColor(slides.get(i).bodyColor); bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); bodyPaint.setTextSize(25);
+            bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); bodyPaint.setTextSize(25);
             Paint footerPaint=new Paint(Paint.ANTI_ALIAS_FLAG); footerPaint.setColor(Color.GRAY); footerPaint.setTextSize(16);
             Paint accent=new Paint(Paint.ANTI_ALIAS_FLAG); accent.setColor(Color.rgb(49,87,213));
             for(int i=0;i<slides.size();i++) {
@@ -287,6 +287,8 @@ public class MainActivity extends Activity {
                 pageCanvas.drawColor(slides.get(i).backgroundColor);
                 pageCanvas.drawRect(0,0,1280,14,accent);
                 Slide slide=slides.get(i);
+                titlePaint.setColor(slide.titleColor);
+                bodyPaint.setColor(slide.bodyColor);
                 String heading=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
                 drawPdfWrapped(pageCanvas,heading,82,125,1110,titlePaint,58);
                 float y=220;
