@@ -302,6 +302,7 @@ public class MainActivity extends Activity {
                     bodyPaint.setTextAlign(Paint.Align.LEFT);
                     if(y>620) break;
                 }
+                drawPdfShapes(pageCanvas,slide);
                 if(slide.imagePath!=null && !slide.imagePath.isEmpty() && y<600) {
                     Bitmap image=BitmapFactory.decodeFile(slide.imagePath);
                     if(image!=null) {
@@ -327,6 +328,18 @@ public class MainActivity extends Activity {
             pdf.close();
         }
     }
+    private void drawPdfShapes(android.graphics.Canvas c,Slide slide) {
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        for(SlideShape s:slide.shapes) {
+            float x=82+s.x*1116,y=50+s.y*620,w=s.width*1116,h=s.height*620;
+            paint.setColor(s.color);paint.setStrokeWidth(5);
+            if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
+            else if("line".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);}
+            else if("arrow".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2-18,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2+18,paint);}
+            else {paint.setStyle(Paint.Style.FILL);c.drawRoundRect(new android.graphics.RectF(x,y,x+w,y+h),12,12,paint);}
+        }
+    }
+
     private float drawPdfWrapped(android.graphics.Canvas pageCanvas,String text,float x,float y,float width,Paint paint,float lineHeight) {
         if(text==null) return y;
         StringBuilder line=new StringBuilder();
