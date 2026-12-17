@@ -110,7 +110,12 @@ public final class PptxWriter {
         if(slide.layoutMode!=1 && slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr algn=\""+(slide.bodyAlignment==1?"ctr":slide.bodyAlignment==2?"r":"l")+"\""+(slide.bodyAlignment==0?" marL=\"342900\" indent=\"-228600\"":"")+">"+(slide.bodyAlignment==0?"<a:buChar char=\"•\"/>":"")+"</a:pPr><a:r><a:rPr lang=\"en-US\" sz=\""+(2200*slide.bodyScale/100)+"\" b=\""+(slide.bodyBold?1:0)+"\" i=\""+(slide.bodyItalic?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",slide.bodyColor & 0xFFFFFF)+"\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
         if(body.length()==0) body.append("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
         shapes.append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Content\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"914400\" y=\"2057400\"/><a:ext cx=\"").append(hasImage?"5600000":"10363200").append("\" cy=\"4114800\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" "+(slide.layoutMode==3?"numCol=\"2\" spcCol=\"457200\" ":"")+"lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/>").append(body).append("</p:txBody></p:sp>");
-        int shapeId=5; for(SlideShape sh:slide.shapes) shapes.append(vectorShape(shapeId++,sh));
+        int shapeId=5;
+        for(SlideShape sh:slide.shapes) {
+            if("table".equals(sh.type)) { shapes.append(tableShapes(shapeId,sh)); shapeId+=tableShapeCount(sh); }
+            else if("chart".equals(sh.type)) { shapes.append(chartShapes(shapeId,sh)); shapeId+=chartShapeCount(sh); }
+            else shapes.append(vectorShape(shapeId++,sh));
+        }
         if(hasImage) shapes.append("<p:pic><p:nvPicPr><p:cNvPr id=\"4\" name=\"Slide image\"/><p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"rId2\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\""+(int)(slide.imageX*12192000)+"\" y=\""+(int)(slide.imageY*6858000)+"\"/><a:ext cx=\""+(int)(slide.imageWidth*12192000)+"\" cy=\""+(int)(slide.imageHeight*6858000)+"\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
         shapes.append("</p:spTree>");
         String bg=String.format(java.util.Locale.US,"%06X",slide.backgroundColor & 0xFFFFFF);
@@ -126,6 +131,59 @@ public final class PptxWriter {
         String fill=("line".equals(s.type)||"arrow".equals(s.type))?"<a:noFill/>":"<a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill>";
         String line="<a:ln w="+q+"19050"+q+"><a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill></a:ln>";
         return "<p:sp><p:nvSpPr><p:cNvPr id="+q+id+q+" name="+q+s.type+q+"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="+q+x+q+" y="+q+y+q+"/><a:ext cx="+q+cx+q+" cy="+q+cy+q+"/></a:xfrm><a:prstGeom prst="+q+geom+q+"><a:avLst/></a:prstGeom>"+fill+line+"</p:spPr></p:sp>";
+    }
+
+    private static int tableShapeCount(SlideShape s) {
+        String[] rows=(s.text==null?"":s.text).split("\\n",-1); int cols=1;
+        for(String row:rows) cols=Math.max(cols,row.split("\\t",-1).length);
+        return rows.length*cols;
+    }
+    private static String tableShapes(int startId,SlideShape s) {
+        String[] rows=(s.text==null?"":s.text).split("\\n",-1);
+        int cols=1; for(String row:rows) cols=Math.max(cols,row.split("\\t",-1).length);
+        StringBuilder out=new StringBuilder(); int id=startId;
+        int x0=(int)(s.x*12192000),y0=(int)(s.y*6858000),totalW=(int)(s.width*12192000),totalH=(int)(s.height*6858000);
+        int cellW=Math.max(1,totalW/cols),cellH=Math.max(1,totalH/Math.max(1,rows.length));
+        String border="808080";
+        for(int r=0;r<rows.length;r++) {
+            String[] cells=rows[r].split("\\t",-1);
+            for(int col=0;col<cols;col++) {
+                int x=x0+col*cellW,y=y0+r*cellH;
+                String fill=r==0?String.format(java.util.Locale.US,"%06X",s.color&0xFFFFFF):"FFFFFF";
+                String textColor=r==0?"FFFFFF":String.format(java.util.Locale.US,"%06X",s.textColor&0xFFFFFF);
+                String value=col<cells.length?cells[col]:"";
+                out.append("<p:sp><p:nvSpPr><p:cNvPr id=\"").append(id++).append("\" name=\"Table cell\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"").append(x).append("\" y=\"").append(y).append("\"/><a:ext cx=\"").append(cellW).append("\" cy=\"").append(cellH).append("\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"").append(fill).append("\"/></a:solidFill><a:ln w=\"12700\"><a:solidFill><a:srgbClr val=\"").append(border).append("\"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"45720\" rIns=\"45720\" tIns=\"22860\" bIns=\"22860\" anchor=\"ctr\"/><a:lstStyle/><a:p><a:pPr/><a:r><a:rPr lang=\"en-US\" sz=\"1200\"><a:solidFill><a:srgbClr val=\"").append(textColor).append("\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(value)).append("</a:t></a:r></a:p></p:txBody></p:sp>");
+            }
+        }
+        return out.toString();
+    }
+    private static List<String[]> chartData(SlideShape s) {
+        List<String[]> data=new java.util.ArrayList<>();
+        for(String line:(s.text==null?"":s.text).split("\\n")) {
+            String[] pair=line.split("\\t",2); if(pair.length<2) pair=line.split(",",2);
+            if(pair.length<2) continue;
+            try { Float.parseFloat(pair[1].trim()); data.add(new String[]{pair[0].trim(),pair[1].trim()}); } catch(Exception ignored) { }
+        }
+        return data;
+    }
+    private static int chartShapeCount(SlideShape s) { return chartData(s).size()*3; }
+    private static String chartShapes(int startId,SlideShape s) {
+        List<String[]> data=chartData(s); if(data.isEmpty()) return "";
+        float max=1; for(String[] pair:data) try { max=Math.max(max,Float.parseFloat(pair[1])); } catch(Exception ignored) { }
+        int id=startId; StringBuilder out=new StringBuilder();
+        float slot=s.width*.84f/data.size(),barW=slot*.58f,base=s.y+s.height*.78f,top=s.y+s.height*.12f;
+        for(int i=0;i<data.size();i++) {
+            float value=Float.parseFloat(data.get(i)[1]),barH=(base-top)*Math.max(0,value)/max;
+            float bx=s.x+s.width*.08f+slot*i+(slot-barW)/2f,by=base-barH;
+            SlideShape bar=new SlideShape("rectangle",s.color,bx,by,barW,Math.max(.005f,barH));
+            out.append(vectorShape(id++,bar));
+            int labelX=(int)((s.x+s.width*.08f+slot*i)*12192000),labelY=(int)((base+s.height*.015f)*6858000);
+            int labelW=(int)(slot*12192000),labelH=(int)(s.height*.10f*6858000);
+            out.append(shape(id++,"Chart category",labelX,labelY,labelW,labelH,data.get(i)[0],900,false,s.textColor,1));
+            int valueY=(int)(Math.max(top,by-s.height*.09f)*6858000);
+            out.append(shape(id++,"Chart value",labelX,valueY,labelW,labelH,data.get(i)[1],900,false,s.textColor,1));
+        }
+        return out.toString();
     }
 
     private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold,int color,int alignment) {

@@ -524,7 +524,7 @@ public class MainActivity extends Activity {
     }
     private void addChart() {
         SlideShape chart=new SlideShape("chart",0xFF3157D5,.13f,.22f,.74f,.56f);
-        chart.text="Apples\\t12\\nBananas\\t8\\nOranges\\t15";
+        chart.text="Apples\t12\nBananas\t8\nOranges\t15";
         slides.get(current).shapes.add(chart); refresh(); autoSave();
         toast("Bar chart added. Select it and use Edit object to change its data.");
     }
