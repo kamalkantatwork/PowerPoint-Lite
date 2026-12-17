@@ -100,9 +100,9 @@ public final class PptxWriter {
     private static String slideXml(Slide slide,boolean hasImage) {
         StringBuilder shapes=new StringBuilder(tree());
         String title=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
-        shapes.append(shape(2,"Title",914400,685800,10363200,1200000,title,3600,true));
+        shapes.append(shape(2,"Title",914400,685800,10363200,1200000,title,3600,true,slide.titleColor));
         StringBuilder body=new StringBuilder();
-        if(slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr marL=\"342900\" indent=\"-228600\"><a:buChar char=\"•\"/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"2200\"/><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
+        if(slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr marL=\"342900\" indent=\"-228600\"><a:buChar char=\"•\"/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"2200\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",slide.bodyColor & 0xFFFFFF)+"\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
         if(body.length()==0) body.append("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
         shapes.append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Content\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"914400\" y=\"2057400\"/><a:ext cx=\"").append(hasImage?"5600000":"10363200").append("\" cy=\"4114800\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/>").append(body).append("</p:txBody></p:sp>");
         if(hasImage) shapes.append("<p:pic><p:nvPicPr><p:cNvPr id=\"4\" name=\"Slide image\"/><p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"rId2\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\"6800000\" y=\"2057400\"/><a:ext cx=\"4800000\" cy=\"4114800\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>");
@@ -110,8 +110,8 @@ public final class PptxWriter {
         String bg=String.format(java.util.Locale.US,"%06X",slide.backgroundColor & 0xFFFFFF);
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\""+bg+"\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"+shapes+"</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
     }
-    private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold) {
-        return "<p:sp><p:nvSpPr><p:cNvPr id=\""+id+"\" name=\""+name+"\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\""+x+"\" y=\""+y+"\"/><a:ext cx=\""+cx+"\" cy=\""+cy+"\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/><a:p><a:pPr/><a:r><a:rPr lang=\"en-US\" sz=\""+size+"\" b=\""+(bold?1:0)+"\"><a:solidFill><a:srgbClr val=\"192641\"/></a:solidFill><a:latin typeface=\"Aptos Display\"/></a:rPr><a:t>"+escape(text)+"</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody></p:sp>";
+    private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold,int color) {
+        return "<p:sp><p:nvSpPr><p:cNvPr id=\""+id+"\" name=\""+name+"\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\""+x+"\" y=\""+y+"\"/><a:ext cx=\""+cx+"\" cy=\""+cy+"\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/><a:p><a:pPr/><a:r><a:rPr lang=\"en-US\" sz=\""+size+"\" b=\""+(bold?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",color & 0xFFFFFF)+"\"/></a:solidFill><a:latin typeface=\"Aptos Display\"/></a:rPr><a:t>"+escape(text)+"</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody></p:sp>";
     }
     private static String escape(String s) {
         if(s==null)return "";
