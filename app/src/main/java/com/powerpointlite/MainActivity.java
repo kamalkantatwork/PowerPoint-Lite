@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
         actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage);
+        actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -138,7 +139,7 @@ public class MainActivity extends Activity {
     }
     private void duplicateSlide() {
         Slide old=slides.get(current),copy=new Slide((old.title==null?"Slide":old.title)+" (copy)");
-        copy.paragraphs.addAll(old.paragraphs); copy.imagePath=old.imagePath; slides.add(current+1,copy); current++; refresh(); autoSave();
+        copy.paragraphs.addAll(old.paragraphs); copy.imagePath=old.imagePath; copy.backgroundColor=old.backgroundColor; copy.titleColor=old.titleColor; copy.bodyColor=old.bodyColor; slides.add(current+1,copy); current++; refresh(); autoSave();
     }
     private void deleteSlide() {
         if(slides.size()==1){toast("At least one slide is required.");return;}
@@ -155,7 +156,7 @@ public class MainActivity extends Activity {
     private boolean writeDeck(String name) {
         try {
             JSONArray arr=new JSONArray();
-            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
+            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);o.put("backgroundColor",s.backgroundColor);o.put("titleColor",s.titleColor);o.put("bodyColor",s.bodyColor);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
             JSONObject deck=new JSONObject();deck.put("slides",arr);
             FileOutputStream out=openFileOutput(name,MODE_PRIVATE);out.write(deck.toString().getBytes(StandardCharsets.UTF_8));out.close();return true;
         } catch(Exception e){toast("Save failed: "+e.getMessage());return false;}
@@ -185,7 +186,7 @@ public class MainActivity extends Activity {
             FileInputStream in=openFileInput(name);int count=in.read(bytes);in.close();
             JSONObject deck=new JSONObject(new String(bytes,0,count,StandardCharsets.UTF_8));JSONArray arr=deck.getJSONArray("slides");
             List<Slide> loaded=new ArrayList<>();
-            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
+            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");s.backgroundColor=o.optInt("backgroundColor",Color.WHITE);s.titleColor=o.optInt("titleColor",Color.rgb(25,38,65));s.bodyColor=o.optInt("bodyColor",Color.rgb(55,65,81));JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
             if(!loaded.isEmpty()){slides.clear();slides.addAll(loaded);current=0;currentFile=name;}
             if(notify)toast("Presentation opened.");return true;
         }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
@@ -275,15 +276,15 @@ public class MainActivity extends Activity {
         PdfDocument pdf=new PdfDocument();
         try {
             Paint titlePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            titlePaint.setColor(Color.rgb(25,38,65)); titlePaint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); titlePaint.setTextSize(42);
+            titlePaint.setColor(slides.get(i).titleColor); titlePaint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); titlePaint.setTextSize(42);
             Paint bodyPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
-            bodyPaint.setColor(Color.rgb(55,65,81)); bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); bodyPaint.setTextSize(25);
+            bodyPaint.setColor(slides.get(i).bodyColor); bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); bodyPaint.setTextSize(25);
             Paint footerPaint=new Paint(Paint.ANTI_ALIAS_FLAG); footerPaint.setColor(Color.GRAY); footerPaint.setTextSize(16);
             Paint accent=new Paint(Paint.ANTI_ALIAS_FLAG); accent.setColor(Color.rgb(49,87,213));
             for(int i=0;i<slides.size();i++) {
                 PdfDocument.Page page=pdf.startPage(new PdfDocument.PageInfo.Builder(1280,720,i+1).create());
                 android.graphics.Canvas pageCanvas=page.getCanvas();
-                pageCanvas.drawColor(Color.WHITE);
+                pageCanvas.drawColor(slides.get(i).backgroundColor);
                 pageCanvas.drawRect(0,0,1280,14,accent);
                 Slide slide=slides.get(i);
                 String heading=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
@@ -351,6 +352,24 @@ public class MainActivity extends Activity {
         }
     }
 
+
+
+    private void chooseBackground() {
+        String[] names={"White","Soft blue","Warm cream","Light grey","Midnight navy","Charcoal","Pale green"};
+        int[] colors={Color.WHITE,0xFFEAF2FF,0xFFFFF4DF,0xFFF1F5F9,0xFF172033,0xFF263238,0xFFE8F5E9};
+        new AlertDialog.Builder(this).setTitle("Slide background").setItems(names,(d,n)->{
+            slides.get(current).backgroundColor=colors[n]; refresh(); autoSave(); toast("Slide background updated.");
+        }).show();
+    }
+    private void chooseTextColor() {
+        String[] names={"Classic dark","Navy blue","Deep green","Burgundy","White"};
+        int[] colors={0xFF192641,0xFF1D4ED8,0xFF166534,0xFF9F1239,Color.WHITE};
+        new AlertDialog.Builder(this).setTitle("Slide text colour").setItems(names,(d,n)->{
+            Slide s=slides.get(current); s.titleColor=colors[n];
+            s.bodyColor=colors[n]==Color.WHITE?0xFFE2E8F0:colors[n];
+            refresh(); autoSave(); toast("Text colour updated.");
+        }).show();
+    }
 
     private void moveSlideUp() {
         if(current<=0) { toast("This slide is already first."); return; }
