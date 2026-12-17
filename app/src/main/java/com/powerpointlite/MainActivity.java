@@ -20,6 +20,7 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private static final int PICK_PPTX=42;
+    private static final int PICK_IMAGE=45;
     private static final int CREATE_PDF=43;
     private static final int CREATE_PPTX=44;
     private final List<Slide> slides=new ArrayList<>();
@@ -67,7 +68,7 @@ public class MainActivity extends Activity {
         actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,5,4,5);
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
-        actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown);
+        actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -135,7 +136,7 @@ public class MainActivity extends Activity {
     }
     private void duplicateSlide() {
         Slide old=slides.get(current),copy=new Slide((old.title==null?"Slide":old.title)+" (copy)");
-        copy.paragraphs.addAll(old.paragraphs); slides.add(current+1,copy); current++; refresh(); autoSave();
+        copy.paragraphs.addAll(old.paragraphs); copy.imagePath=old.imagePath; slides.add(current+1,copy); current++; refresh(); autoSave();
     }
     private void deleteSlide() {
         if(slides.size()==1){toast("At least one slide is required.");return;}
@@ -152,7 +153,7 @@ public class MainActivity extends Activity {
     private boolean writeDeck(String name) {
         try {
             JSONArray arr=new JSONArray();
-            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
+            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
             JSONObject deck=new JSONObject();deck.put("slides",arr);
             FileOutputStream out=openFileOutput(name,MODE_PRIVATE);out.write(deck.toString().getBytes(StandardCharsets.UTF_8));out.close();return true;
         } catch(Exception e){toast("Save failed: "+e.getMessage());return false;}
@@ -182,7 +183,7 @@ public class MainActivity extends Activity {
             FileInputStream in=openFileInput(name);int count=in.read(bytes);in.close();
             JSONObject deck=new JSONObject(new String(bytes,0,count,StandardCharsets.UTF_8));JSONArray arr=deck.getJSONArray("slides");
             List<Slide> loaded=new ArrayList<>();
-            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
+            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
             if(!loaded.isEmpty()){slides.clear();slides.addAll(loaded);current=0;currentFile=name;}
             if(notify)toast("Presentation opened.");return true;
         }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
@@ -220,10 +221,41 @@ public class MainActivity extends Activity {
             writePptx(data.getData());
             return;
         }
-        if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
+        if(req==PICK_IMAGE&&res==RESULT_OK&&data!=null&&data.getData()!=null) {\n            importImage(data.getData());\n            return;\n        }\n        if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
             List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
             toast("Imported "+slides.size()+" slides (text preview only).");
         }catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open PPTX").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
+    }
+
+    private void pickImage() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        startActivityForResult(intent,PICK_IMAGE);
+    }
+
+    private void importImage(Uri source) {
+        try {
+            String type=getContentResolver().getType(source);
+            String extension="img";
+            if(type!=null && type.contains("/")) {
+                String candidate=type.substring(type.indexOf('/')+1).replaceAll("[^A-Za-z0-9]","");
+                if(!candidate.isEmpty()) extension=candidate;
+            }
+            File folder=new File(getFilesDir(),"slide_images");
+            if(!folder.exists() && !folder.mkdirs()) throw new IOException("Could not create image storage.");
+            File target=new File(folder,UUID.randomUUID().toString()+"."+extension);
+            try(InputStream in=getContentResolver().openInputStream(source);
+                OutputStream out=new FileOutputStream(target)) {
+                if(in==null) throw new IOException("Could not read selected image.");
+                byte[] buffer=new byte[8192]; int count;
+                while((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+            }
+            slides.get(current).imagePath=target.getAbsolutePath();
+            refresh(); autoSave(); toast("Image added to this slide.");
+        } catch(Exception e) {
+            toast("Image could not be added: "+e.getMessage());
+        }
     }
 
     private void createPdf() {
