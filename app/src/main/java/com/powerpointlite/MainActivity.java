@@ -618,7 +618,7 @@ public class MainActivity extends Activity {
         List<Slide> list=new ArrayList<>();
         Slide a=new Slide("Welcome to PowerPoint Lite");a.paragraphs.add("Create and edit presentations offline.");a.paragraphs.add("Add slides, write text, duplicate, delete and save.");list.add(a);
         Slide b=new Slide("Classroom teaching tools");b.paragraphs.add("Use the laser pointer, pen and highlighter.");b.paragraphs.add("Spotlight, magnifier, blackboard and whiteboard are available.");list.add(b);
-        Slide c=new Slide("PPTX compatibility");c.paragraphs.add("PPTX import currently provides a text preview.");c.paragraphs.add("Full visual rendering and PPTX export are future stages.");list.add(c);
+        Slide c=new Slide("PPTX compatibility");c.paragraphs.add("Import slide text and the first embedded picture on each slide.");c.paragraphs.add("Edit supported text, images and shapes, then export to PPTX or PDF.");list.add(c);
         return list;
     }
 }

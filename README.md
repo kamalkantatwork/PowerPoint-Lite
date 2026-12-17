@@ -1,43 +1,55 @@
-# PowerPoint Lite — Android project (Stage 1 prototype)
+# PowerPoint Lite
 
-## What this stage contains
-- Native Android Java app; no Google Play Services, Firebase or sign-in.
-- Android 10 minimum target (`minSdk 29`).
-- Pure Java/framework code with no native ABI dependency, so the app can be packaged for ARMv7 and ARM64.
-- Classroom slideshow prototype with:
-  - laser pointer
-  - freehand pen and highlighter
-  - spotlight overlay
-  - magnifier marker
-  - blackboard and whiteboard drawing modes
-  - reveal/hide slide text
-  - countdown timer
-  - slide navigation
-- Opens `.pptx` through Android's system document picker and extracts slide text for a basic preview.
+An offline-first Android presentation editor and classroom slideshow tool, built with native Java.
 
-## Important limitations
-This is a Stage 1 prototype, not a complete Microsoft PowerPoint replacement.
-The PPTX reader currently extracts text only. It does not yet render slide themes, images, shapes, charts, tables, SmartArt, audio/video, transitions or animations, and it cannot save edits back to PPTX. The pointer/spotlight/magnifier and annotation tools are implemented as prototype teaching overlays. The timer is an in-slide countdown.
+## Build an APK (no Android Studio required)
 
-## Build
-1. Install Android Studio on a computer with Android SDK Platform 35 and JDK 17.
-2. Open this folder as an existing Gradle project.
-3. Allow Android Studio to download the Android Gradle Plugin and Gradle dependencies.
-4. Build > Build APK(s).
-5. Install the generated APK on the Android 10 tablet. Enable installation from the file manager/browser used to open the APK.
+The repository builds the debug APK automatically with GitHub Actions.
 
-No Google services are required at runtime. Android Studio/Gradle does require internet access the first time unless dependencies are already cached.
+1. Open the [Actions page](https://github.com/kamalkantatwork/PowerPoint-Lite/actions).
+2. Select the newest **Build PowerPoint Lite APK** run.
+3. Wait for the build to show **Success**.
+4. Under **Artifacts**, download **PowerPointLite-debug-apk**.
+5. Extract the ZIP and install the APK on your Android device. If Android asks, allow your browser or file manager to install unknown apps.
 
-## Hardware notes
-The project is Java-only and declares no ABI-specific native libraries, so Android's build system can produce APKs that work on supported 32-bit and 64-bit ARM Android devices. The tablet's exact CPU ABI should still be confirmed on-device before final release testing.
+The workflow uses JDK 17, Gradle 8.9 and Android SDK Platform 35. The app's minimum Android version is Android 10 (API 29). It uses framework/Java code without native libraries, so there is no app-specific ARM ABI restriction.
 
-## Current editor capabilities
-- Editable text boxes with move/resize, text editing and basic style controls.
-- Object duplication and layer ordering.
-- Per-slide speaker notes stored locally on the device.
+## Current features
 
-## Roadmap
-- Stage 2: robust PPTX package parsing, slide order/relationships, images, shapes and layout rendering.
-- Stage 3: editing text and objects; save/export PPTX with round-trip preservation tests.
-- Stage 4: charts, tables, notes, themes, transitions and selected animations.
-- Stage 5: performance tuning on 2 GB RAM, crash testing and signed release APK.
+### Presentation editing
+- Create, open, save and recover presentations.
+- Add, edit, duplicate, delete and reorder slides.
+- Four slide layouts: title/content, title only, centred, and two-column.
+- Dark mode preference.
+- Per-slide background, title/body colours, typography, bold/italic and independent text alignment.
+- Editable text boxes and vector shapes (rectangle, circle, arrow and line).
+- Move, resize, duplicate, delete and change the layer order of objects.
+- Add, position, resize and remove a slide image.
+- Speaker notes saved locally with the presentation.
+
+### Import and export
+- Import PPTX files and preserve slide order using presentation relationships.
+- Import slide text and the first embedded picture found on each slide.
+- Export editable PPTX containing supported text, images and vector shapes.
+- Export a landscape PDF with slide text, images and supported shapes.
+
+### Presenting and teaching
+- Full-screen presentation mode with touch, swipe and keyboard navigation.
+- Laser pointer, pen, highlighter, spotlight, magnifier, blackboard, whiteboard, reveal and countdown timer.
+- Scrollable toolbars designed for smaller screens and tablets.
+- Automatic recovery save when the app pauses.
+
+## Compatibility and known limitations
+
+PowerPoint Lite is a lightweight editor, not a full-fidelity Microsoft PowerPoint replacement. PPTX import is partial: only text and the first embedded picture per slide are imported; complex theme formatting, multiple pictures, charts, tables, SmartArt, audio/video, transitions and animations are not fully supported. Export writes supported editable elements but does not preserve every original PowerPoint feature. Speaker notes are stored in the app's local presentation file and are not currently exported as PowerPoint notes pages.
+
+The app targets Android 10 and newer. Performance and visual layout can vary by device; the final APK should be checked on the intended tablet before relying on it for important presentations.
+
+## Project structure
+
+- `app/src/main/java/com/powerpointlite/MainActivity.java` — editor UI, file handling, PDF export and presentation controls.
+- `Slide.java` / `SlideShape.java` — slide and object data.
+- `SlideView.java` — slide rendering, object interaction and teaching overlays.
+- `PptxTextReader.java` — partial PPTX import.
+- `PptxWriter.java` — supported editable PPTX export.
+- `.github/workflows/android.yml` — cloud APK build.
