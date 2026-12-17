@@ -1,5 +1,6 @@
 package com.powerpointlite;
 
+import android.graphics.Color;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -7,5 +8,8 @@ public class Slide {
     public String title;
     public final List<String> paragraphs = new ArrayList<>();
     public String imagePath = "";
+    public int backgroundColor = Color.WHITE;
+    public int titleColor = Color.rgb(25,38,65);
+    public int bodyColor = Color.rgb(55,65,81);
     public Slide(String title) { this.title = title; }
 }
