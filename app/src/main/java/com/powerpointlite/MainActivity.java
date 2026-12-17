@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
         actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage); actionButton("Image layout",this::chooseImageLayout);
-        actionButton("Add text box",this::addTextBox); actionButton("Edit object",this::editSelectedObject); actionButton("Duplicate object",this::duplicateSelectedObject); actionButton("Bring forward",()->moveSelectedObject(true)); actionButton("Send backward",()->moveSelectedObject(false)); actionButton("Speaker notes",this::editSpeakerNotes); actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
+        actionButton("Add text box",this::addTextBox); actionButton("Edit object",this::editSelectedObject); actionButton("Duplicate object",this::duplicateSelectedObject); actionButton("Bring forward",()->moveSelectedObject(true)); actionButton("Send backward",()->moveSelectedObject(false)); actionButton("Speaker notes",this::editSpeakerNotes); actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Add table",this::addTable); actionButton("Add chart",this::addChart); actionButton("Delete shape",this::deleteSelectedShape);
         HorizontalScrollView actionScroll=new HorizontalScrollView(this);
         actionScroll.setHorizontalScrollBarEnabled(false); actionScroll.addView(actions);
         root.addView(actionScroll,new LinearLayout.LayoutParams(-1,-2));
@@ -471,10 +471,51 @@ public class MainActivity extends Activity {
         box.text="Edit this text"; box.textColor=0xFF172033; box.textSize=30;
         slides.get(current).shapes.add(box); refresh(); autoSave(); toast("Text box added. Select it and tap Edit object.");
     }
+    private void addTable() {
+        SlideShape table=new SlideShape("table",0xFF3157D5,.13f,.27f,.72f,.43f);
+        table.textColor=Color.WHITE;
+        table.text="Heading 1\\tHeading 2\\tHeading 3\\nItem A\\tValue A\\tNotes\\nItem B\\tValue B\\tNotes";
+        slides.get(current).shapes.add(table); refresh(); autoSave();
+        toast("Table added. Select it and use Edit object to change its cells.");
+    }
+    private void addChart() {
+        SlideShape chart=new SlideShape("chart",0xFF3157D5,.13f,.22f,.74f,.56f);
+        chart.text="Apples\\t12\\nBananas\\t8\\nOranges\\t15";
+        slides.get(current).shapes.add(chart); refresh(); autoSave();
+        toast("Bar chart added. Select it and use Edit object to change its data.");
+    }
+    private void editStructuredObject(SlideShape sh) {
+        boolean table="table".equals(sh.type);
+        EditText editor=new EditText(this); editor.setMinLines(5); editor.setGravity(Gravity.TOP);
+        editor.setText(table?(sh.text==null?"":sh.text.replace("\\t"," | ")):(sh.text==null?"":sh.text.replace("\\t",", ")));
+        editor.setHint(table?"One row per line; separate cells with |":"One category and number per line, e.g. Books, 12");
+        new AlertDialog.Builder(this).setTitle(table?"Edit table cells":"Edit chart data")
+            .setMessage(table?"Use | between columns and a new line for each row.":"Enter one category and numeric value per line.")
+            .setView(editor).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,n)->{
+                String raw=editor.getText().toString(); StringBuilder normalized=new StringBuilder();
+                for(String line:raw.split("\\n")) {
+                    if(line.trim().isEmpty()) continue;
+                    String[] cells=table?line.split("\\|",-1):line.split("[,|\\t]",2);
+                    if(table) {
+                        for(int i=0;i<cells.length;i++){if(i>0)normalized.append('\\t');normalized.append(cells[i].trim());}
+                    } else {
+                        if(cells.length<2) continue;
+                        try { Float.parseFloat(cells[1].trim()); }
+                        catch(Exception invalid) { continue; }
+                        normalized.append(cells[0].trim()).append('\\t').append(cells[1].trim());
+                    }
+                    normalized.append('\\n');
+                }
+                if(normalized.length()==0){toast(table?"Enter at least one table row.":"Enter valid category and numeric value pairs.");return;}
+                sh.text=normalized.toString().trim(); refresh(); autoSave(); toast(table?"Table updated.":"Chart updated.");
+            }).show();
+    }
+
     private void editSelectedObject() {
         int index=canvas.getSelectedShapeIndex();
         if(index<0 || index>=slides.get(current).shapes.size()) { toast("Select an object first."); return; }
         SlideShape sh=slides.get(current).shapes.get(index);
+        if("table".equals(sh.type)||"chart".equals(sh.type)) { editStructuredObject(sh); return; }
         if(!"textbox".equals(sh.type)) {
             String[] colors={"Blue","Red","Green","Orange","Black","White"};
             int[] values={0xFF3157D5,0xFFE53935,0xFF16834A,0xFFEF8B22,Color.BLACK,Color.WHITE};
