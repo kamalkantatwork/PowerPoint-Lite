@@ -16,11 +16,14 @@ import java.util.List;
 
 public class SlideView extends View {
     public interface OnShapeChangedListener { void onShapeChanged(); }
+    public interface OnImageChangedListener { void onImageChanged(); }
     private OnShapeChangedListener shapeChangedListener;
+    private OnImageChangedListener imageChangedListener;
+    private boolean movingImage=false, resizingImage=false;
     private int selectedShapeIndex=-1;
     private boolean resizingShape=false, movingShape=false;
     private float downX,downY,originalX,originalY,originalW,originalH;
-    public enum Tool { NONE, LASER, PEN, HIGHLIGHTER, SPOTLIGHT, MAGNIFIER, BLACKBOARD, WHITEBOARD }
+    public enum Tool { NONE, IMAGE, LASER, PEN, HIGHLIGHTER, SPOTLIGHT, MAGNIFIER, BLACKBOARD, WHITEBOARD }
     private final Paint p = new Paint(3);
     private final List<Path> ink = new ArrayList<>();
     private final List<Integer> inkColors = new ArrayList<>();
@@ -51,6 +54,7 @@ public class SlideView extends View {
     }
     public void setTool(Tool t) { tool = t; invalidate(); }
     public void setOnShapeChangedListener(OnShapeChangedListener listener) { shapeChangedListener=listener; }
+    public void setOnImageChangedListener(OnImageChangedListener listener) { imageChangedListener=listener; }
     public boolean deleteSelectedShape() {
         if(selectedShapeIndex<0 || selectedShapeIndex>=slide.shapes.size()) return false;
         slide.shapes.remove(selectedShapeIndex); selectedShapeIndex=-1;
@@ -108,13 +112,17 @@ public class SlideView extends View {
             c.drawText("Content hidden — tap Reveal to show",left,y,p);
         }
         if(slideImage!=null && !slideImage.isRecycled()) {
-            float imageTop=Math.min(y+8,h*.70f);
-            float availableW=w*.55f, availableH=Math.max(40,h*.70f-imageTop);
-            float scale=Math.min(availableW/slideImage.getWidth(),availableH/slideImage.getHeight());
-            float imageW=slideImage.getWidth()*scale, imageH=slideImage.getHeight()*scale;
-            RectF imageRect=new RectF((w-imageW)/2,imageTop,(w+imageW)/2,imageTop+imageH);
-            p.setStyle(Paint.Style.FILL);
-            c.drawBitmap(slideImage,null,imageRect,p);
+            RectF imageRect=imageRect(w,h);
+            p.setStyle(Paint.Style.FILL); c.drawBitmap(slideImage,null,imageRect,p);
+            if(tool==Tool.IMAGE) {
+                p.setColor(Color.rgb(37,99,235)); p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(3f,w*.004f)); c.drawRect(imageRect,p);
+                p.setStyle(Paint.Style.FILL);
+                float handle=Math.max(16f,w*.018f);
+                p.setColor(Color.WHITE); c.drawCircle(imageRect.right,imageRect.bottom,handle,p);
+                p.setColor(Color.rgb(37,99,235)); p.setStyle(Paint.Style.STROKE);
+                c.drawCircle(imageRect.right,imageRect.bottom,handle,p); p.setStyle(Paint.Style.FILL);
+            }
         }
         p.setTextAlign(Paint.Align.LEFT);
         drawInk(c);
@@ -143,6 +151,11 @@ public class SlideView extends View {
             p.setColor(Color.WHITE); c.drawText(timerText,w*.81f,h*.11f,p);
             if (remain>0) postInvalidateDelayed(500);
         }
+    }
+
+    private RectF imageRect(float w,float h) {
+        RectF card=new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
+        return new RectF(card.left+slide.imageX*card.width(),card.top+slide.imageY*card.height(),card.left+(slide.imageX+slide.imageWidth)*card.width(),card.top+(slide.imageY+slide.imageHeight)*card.height());
     }
 
     private void drawSlideShapes(Canvas c,RectF card) {
@@ -194,6 +207,7 @@ public class SlideView extends View {
         if(tool==Tool.LASER||tool==Tool.SPOTLIGHT||tool==Tool.MAGNIFIER) {
             pointerX=x;pointerY=y;pointerVisible=e.getAction()!=MotionEvent.ACTION_UP; invalidate(); return true;
         }
+        if(tool==Tool.IMAGE) return handleImageTouch(e,x,y);
         if(tool==Tool.NONE) return handleShapeTouch(e,x,y);
         if(tool==Tool.PEN||tool==Tool.HIGHLIGHTER||tool==Tool.BLACKBOARD||tool==Tool.WHITEBOARD) {
             if(e.getAction()==MotionEvent.ACTION_DOWN) {
@@ -203,6 +217,40 @@ public class SlideView extends View {
             } else if(e.getAction()==MotionEvent.ACTION_MOVE && !ink.isEmpty()) {
                 ink.get(ink.size()-1).lineTo(x,y); invalidate(); return true;
             } else if(e.getAction()==MotionEvent.ACTION_UP) return true;
+        }
+        return true;
+    }
+
+    private boolean handleImageTouch(MotionEvent e,float x,float y) {
+        if(slideImage==null || slideImage.isRecycled()) return true;
+        float w=getWidth(),h=getHeight();
+        RectF card=new RectF(w*.035f,h*.045f,w*.965f,h*.955f), r=imageRect(w,h);
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN) {
+            float handle=Math.max(24f,w*.03f);
+            if(!r.contains(x,y)) return true;
+            resizingImage=x>=r.right-handle*1.5f && y>=r.bottom-handle*1.5f;
+            movingImage=!resizingImage;
+            downX=x; downY=y; originalX=slide.imageX; originalY=slide.imageY;
+            originalW=slide.imageWidth; originalH=slide.imageHeight;
+            invalidate(); return true;
+        }
+        if(action==MotionEvent.ACTION_MOVE && (movingImage||resizingImage)) {
+            float dx=(x-downX)/card.width(), dy=(y-downY)/card.height();
+            if(resizingImage) {
+                slide.imageWidth=Math.max(.06f,Math.min(1f-originalX,originalW+dx));
+                slide.imageHeight=Math.max(.06f,Math.min(1f-originalY,originalH+dy));
+            } else {
+                slide.imageX=Math.max(0,Math.min(1f-slide.imageWidth,originalX+dx));
+                slide.imageY=Math.max(0,Math.min(1f-slide.imageHeight,originalY+dy));
+            }
+            invalidate(); return true;
+        }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+            boolean changed=movingImage||resizingImage;
+            movingImage=false; resizingImage=false;
+            if(changed && imageChangedListener!=null) imageChangedListener.onImageChanged();
+            invalidate(); return true;
         }
         return true;
     }

@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
         LinearLayout stage=new LinearLayout(this); stage.setGravity(Gravity.CENTER); stage.setPadding(10,8,8,8);
         canvas=new SlideView(this);
         canvas.setOnShapeChangedListener(()->autoSave());
+        canvas.setOnImageChangedListener(()->{autoSave();toast("Image position saved.");});
         stage.addView(canvas,new LinearLayout.LayoutParams(-1,-1));
         work.addView(stage,new LinearLayout.LayoutParams(0,-1,0.75f));
         root.addView(work,new LinearLayout.LayoutParams(-1,0,1));
@@ -72,7 +73,7 @@ public class MainActivity extends Activity {
         actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,5,4,5);
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
-        actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage);
+        actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage); actionButton("Image layout",this::chooseImageLayout);
         actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
@@ -141,7 +142,7 @@ public class MainActivity extends Activity {
     }
     private void duplicateSlide() {
         Slide old=slides.get(current),copy=new Slide((old.title==null?"Slide":old.title)+" (copy)");
-        copy.paragraphs.addAll(old.paragraphs); for(SlideShape sh:old.shapes) copy.shapes.add(new SlideShape(sh.type,sh.color,sh.x,sh.y,sh.width,sh.height)); copy.imagePath=old.imagePath; copy.backgroundColor=old.backgroundColor; copy.titleColor=old.titleColor; copy.bodyColor=old.bodyColor; copy.layoutMode=old.layoutMode; copy.titleAlignment=old.titleAlignment; copy.bodyAlignment=old.bodyAlignment; copy.titleScale=old.titleScale; copy.bodyScale=old.bodyScale; copy.titleBold=old.titleBold; copy.bodyBold=old.bodyBold; copy.bodyItalic=old.bodyItalic; slides.add(current+1,copy); current++; refresh(); autoSave();
+        copy.imageX=old.imageX; copy.imageY=old.imageY; copy.imageWidth=old.imageWidth; copy.imageHeight=old.imageHeight; copy.paragraphs.addAll(old.paragraphs); for(SlideShape sh:old.shapes) copy.shapes.add(new SlideShape(sh.type,sh.color,sh.x,sh.y,sh.width,sh.height)); copy.imagePath=old.imagePath; copy.backgroundColor=old.backgroundColor; copy.titleColor=old.titleColor; copy.bodyColor=old.bodyColor; copy.layoutMode=old.layoutMode; copy.titleAlignment=old.titleAlignment; copy.bodyAlignment=old.bodyAlignment; copy.titleScale=old.titleScale; copy.bodyScale=old.bodyScale; copy.titleBold=old.titleBold; copy.bodyBold=old.bodyBold; copy.bodyItalic=old.bodyItalic; slides.add(current+1,copy); current++; refresh(); autoSave();
     }
     private void deleteSlide() {
         if(slides.size()==1){toast("At least one slide is required.");return;}
@@ -158,7 +159,7 @@ public class MainActivity extends Activity {
     private boolean writeDeck(String name) {
         try {
             JSONArray arr=new JSONArray();
-            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);o.put("backgroundColor",s.backgroundColor);o.put("titleColor",s.titleColor);o.put("bodyColor",s.bodyColor);o.put("layoutMode",s.layoutMode);o.put("titleAlignment",s.titleAlignment);o.put("bodyAlignment",s.bodyAlignment);o.put("titleScale",s.titleScale);o.put("bodyScale",s.bodyScale);o.put("titleBold",s.titleBold);o.put("bodyBold",s.bodyBold);o.put("bodyItalic",s.bodyItalic);JSONArray sa=new JSONArray();for(SlideShape sh:s.shapes){JSONObject so=new JSONObject();so.put("type",sh.type);so.put("color",sh.color);so.put("x",sh.x);so.put("y",sh.y);so.put("width",sh.width);so.put("height",sh.height);sa.put(so);}o.put("shapes",sa);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
+            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);o.put("imageX",s.imageX);o.put("imageY",s.imageY);o.put("imageWidth",s.imageWidth);o.put("imageHeight",s.imageHeight);o.put("backgroundColor",s.backgroundColor);o.put("titleColor",s.titleColor);o.put("bodyColor",s.bodyColor);o.put("layoutMode",s.layoutMode);o.put("titleAlignment",s.titleAlignment);o.put("bodyAlignment",s.bodyAlignment);o.put("titleScale",s.titleScale);o.put("bodyScale",s.bodyScale);o.put("titleBold",s.titleBold);o.put("bodyBold",s.bodyBold);o.put("bodyItalic",s.bodyItalic);JSONArray sa=new JSONArray();for(SlideShape sh:s.shapes){JSONObject so=new JSONObject();so.put("type",sh.type);so.put("color",sh.color);so.put("x",sh.x);so.put("y",sh.y);so.put("width",sh.width);so.put("height",sh.height);sa.put(so);}o.put("shapes",sa);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
             JSONObject deck=new JSONObject();deck.put("slides",arr);
             FileOutputStream out=openFileOutput(name,MODE_PRIVATE);out.write(deck.toString().getBytes(StandardCharsets.UTF_8));out.close();return true;
         } catch(Exception e){toast("Save failed: "+e.getMessage());return false;}
@@ -188,7 +189,7 @@ public class MainActivity extends Activity {
             FileInputStream in=openFileInput(name);int count=in.read(bytes);in.close();
             JSONObject deck=new JSONObject(new String(bytes,0,count,StandardCharsets.UTF_8));JSONArray arr=deck.getJSONArray("slides");
             List<Slide> loaded=new ArrayList<>();
-            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");s.backgroundColor=o.optInt("backgroundColor",Color.WHITE);s.titleColor=o.optInt("titleColor",Color.rgb(25,38,65));s.bodyColor=o.optInt("bodyColor",Color.rgb(55,65,81));s.layoutMode=o.optInt("layoutMode",0);s.titleAlignment=o.optInt("titleAlignment",0);s.bodyAlignment=o.optInt("bodyAlignment",0);s.titleScale=o.optInt("titleScale",100);s.bodyScale=o.optInt("bodyScale",100);s.titleBold=o.optBoolean("titleBold",true);s.bodyBold=o.optBoolean("bodyBold",false);s.bodyItalic=o.optBoolean("bodyItalic",false);JSONArray sa=o.optJSONArray("shapes");if(sa!=null)for(int k=0;k<sa.length();k++){JSONObject so=sa.getJSONObject(k);s.shapes.add(new SlideShape(so.optString("type","rectangle"),so.optInt("color",0xFF3157D5),(float)so.optDouble("x",.58),(float)so.optDouble("y",.35),(float)so.optDouble("width",.23),(float)so.optDouble("height",.22)));}JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
+            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");s.imageX=(float)o.optDouble("imageX",.62);s.imageY=(float)o.optDouble("imageY",.28);s.imageWidth=(float)o.optDouble("imageWidth",.30);s.imageHeight=(float)o.optDouble("imageHeight",.42);s.backgroundColor=o.optInt("backgroundColor",Color.WHITE);s.titleColor=o.optInt("titleColor",Color.rgb(25,38,65));s.bodyColor=o.optInt("bodyColor",Color.rgb(55,65,81));s.layoutMode=o.optInt("layoutMode",0);s.titleAlignment=o.optInt("titleAlignment",0);s.bodyAlignment=o.optInt("bodyAlignment",0);s.titleScale=o.optInt("titleScale",100);s.bodyScale=o.optInt("bodyScale",100);s.titleBold=o.optBoolean("titleBold",true);s.bodyBold=o.optBoolean("bodyBold",false);s.bodyItalic=o.optBoolean("bodyItalic",false);JSONArray sa=o.optJSONArray("shapes");if(sa!=null)for(int k=0;k<sa.length();k++){JSONObject so=sa.getJSONObject(k);s.shapes.add(new SlideShape(so.optString("type","rectangle"),so.optInt("color",0xFF3157D5),(float)so.optDouble("x",.58),(float)so.optDouble("y",.35),(float)so.optDouble("width",.23),(float)so.optDouble("height",.22)));}JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
             if(!loaded.isEmpty()){slides.clear();slides.addAll(loaded);current=0;currentFile=name;}
             if(notify)toast("Presentation opened.");return true;
         }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
@@ -234,6 +235,31 @@ public class MainActivity extends Activity {
             List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
             toast("Imported "+slides.size()+" slides (text preview only).");
         }catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open PPTX").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
+    }
+
+    private void chooseImageLayout() {
+        Slide s=slides.get(current);
+        if(s.imagePath==null || s.imagePath.isEmpty()) { toast("Add an image first."); return; }
+        String[] options={"Move / resize image","Fit on right","Fit on left","Full slide","Remove image"};
+        new AlertDialog.Builder(this).setTitle("Image layout").setItems(options,(d,n)->{
+            if(n==0) {
+                canvas.setTool(SlideView.Tool.IMAGE);
+                toast("Drag the image to move it. Drag its bottom-right handle to resize. Tap Normal when finished.");
+            } else if(n==1) {
+                s.imageX=.62f; s.imageY=.25f; s.imageWidth=.30f; s.imageHeight=.48f;
+                canvas.setTool(SlideView.Tool.NONE); refresh(); autoSave();
+            } else if(n==2) {
+                s.imageX=.08f; s.imageY=.25f; s.imageWidth=.30f; s.imageHeight=.48f;
+                canvas.setTool(SlideView.Tool.NONE); refresh(); autoSave();
+            } else if(n==3) {
+                s.imageX=.04f; s.imageY=.04f; s.imageWidth=.92f; s.imageHeight=.92f;
+                canvas.setTool(SlideView.Tool.NONE); refresh(); autoSave();
+            } else {
+                s.imagePath=""; s.imageX=.62f; s.imageY=.28f; s.imageWidth=.30f; s.imageHeight=.42f;
+                canvas.setTool(SlideView.Tool.NONE); refresh(); autoSave();
+            }
+            if(n>0) toast("Image layout updated.");
+        }).show();
     }
 
     private void pickImage() {
@@ -316,15 +342,11 @@ public class MainActivity extends Activity {
                     if(y>620) break;
                 }
                 drawPdfShapes(pageCanvas,slide);
-                if(slide.imagePath!=null && !slide.imagePath.isEmpty() && y<600) {
+                if(slide.imagePath!=null && !slide.imagePath.isEmpty()) {
                     Bitmap image=BitmapFactory.decodeFile(slide.imagePath);
                     if(image!=null) {
-                        float scale=Math.min(760f/image.getWidth(),Math.min(250f/image.getHeight(),(610f-y)/image.getHeight()));
-                        if(scale>0) {
-                            float imageW=image.getWidth()*scale, imageH=image.getHeight()*scale;
-                            pageCanvas.drawBitmap(image,null,new android.graphics.RectF((1280-imageW)/2,y,(1280+imageW)/2,y+imageH),null);
-                        }
-                        image.recycle();
+                        android.graphics.RectF imageRect=new android.graphics.RectF(82+slide.imageX*1116,50+slide.imageY*620,82+(slide.imageX+slide.imageWidth)*1116,50+(slide.imageY+slide.imageHeight)*620);
+                        pageCanvas.drawBitmap(image,null,imageRect,null); image.recycle();
                     }
                 }
                 pageCanvas.drawText("PowerPoint Lite",82,680,footerPaint);
