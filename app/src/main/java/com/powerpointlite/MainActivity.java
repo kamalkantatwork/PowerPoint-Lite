@@ -420,10 +420,54 @@ public class MainActivity extends Activity {
                 paint.setColor(s.textColor); paint.setTextSize(s.textSize);
                 paint.setTypeface(Typeface.create("sans-serif",(s.bold?Typeface.BOLD:0)|(s.italic?Typeface.ITALIC:0)));
                 float ty=y+paint.getTextSize(); for(String line:(s.text==null?"":s.text).split("\\n")) { drawPdfWrapped(c,line,x+8,ty,w-16,paint,paint.getTextSize()*1.25f); ty+=paint.getTextSize()*1.35f; }
+            } else if("table".equals(s.type)){drawPdfTable(c,new android.graphics.RectF(x,y,x+w,y+h),s);}
+            else if("chart".equals(s.type)){drawPdfChart(c,new android.graphics.RectF(x,y,x+w,y+h),s);}
             } else if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
             else if("line".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);}
             else if("arrow".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2-18,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2+18,paint);}
             else {paint.setStyle(Paint.Style.FILL);c.drawRoundRect(new android.graphics.RectF(x,y,x+w,y+h),12,12,paint);}
+        }
+    }
+
+    private void drawPdfTable(android.graphics.Canvas c,android.graphics.RectF bounds,SlideShape shape) {
+        String[] rows=(shape.text==null?"":shape.text).split("\\n",-1);
+        int columns=1; for(String row:rows) columns=Math.max(columns,row.split("\\t",-1).length);
+        float cellW=bounds.width()/columns,cellH=bounds.height()/Math.max(1,rows.length);
+        Paint cellPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint textPaint=new Paint(Paint.ANTI_ALIAS_FLAG); textPaint.setTextSize(Math.max(11f,Math.min(22f,cellH*.32f)));
+        for(int r=0;r<rows.length;r++) {
+            String[] cells=rows[r].split("\\t",-1);
+            for(int col=0;col<columns;col++) {
+                android.graphics.RectF cell=new android.graphics.RectF(bounds.left+col*cellW,bounds.top+r*cellH,bounds.left+(col+1)*cellW,bounds.top+(r+1)*cellH);
+                cellPaint.setColor(r==0?shape.color:Color.WHITE); c.drawRect(cell,cellPaint);
+                cellPaint.setColor(Color.GRAY); cellPaint.setStyle(Paint.Style.STROKE); cellPaint.setStrokeWidth(1.2f); c.drawRect(cell,cellPaint); cellPaint.setStyle(Paint.Style.FILL);
+                textPaint.setColor(r==0?Color.WHITE:shape.textColor);
+                String value=col<cells.length?cells[col]:"";
+                while(value.length()>1 && textPaint.measureText(value)>cellW-10) value=value.substring(0,value.length()-1);
+                if(col<cells.length && !value.equals(cells[col])) value=value+"…";
+                c.drawText(value,cell.left+5,cell.centerY()+(textPaint.getTextSize()*.34f),textPaint);
+            }
+        }
+    }
+    private void drawPdfChart(android.graphics.Canvas c,android.graphics.RectF bounds,SlideShape shape) {
+        List<String> labels=new ArrayList<>(); List<Float> values=new ArrayList<>(); float max=0;
+        for(String line:(shape.text==null?"":shape.text).split("\\n")) {
+            String[] pair=line.split("\\t",2); if(pair.length<2) pair=line.split(",",2);
+            if(pair.length<2) continue;
+            try { float value=Float.parseFloat(pair[1].trim()); labels.add(pair[0].trim()); values.add(value); max=Math.max(max,value); } catch(Exception ignored) { }
+        }
+        if(values.isEmpty()) return; max=Math.max(1,max);
+        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG); float left=bounds.left+bounds.width()*.08f,right=bounds.right-bounds.width()*.04f;
+        float top=bounds.top+bounds.height()*.12f,base=bounds.top+bounds.height()*.78f;
+        p.setColor(Color.GRAY);p.setStrokeWidth(2);c.drawLine(left,top,left,base,p);c.drawLine(left,base,right,base,p);
+        float slot=(right-left)/values.size(),barW=slot*.58f;
+        for(int i=0;i<values.size();i++) {
+            float barH=(base-top)*Math.max(0,values.get(i))/max,cx=left+slot*(i+.5f);
+            p.setColor(shape.color);c.drawRoundRect(new android.graphics.RectF(cx-barW/2,base-barH,cx+barW/2,base),5,5,p);
+            p.setColor(shape.textColor);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(Math.max(10f,Math.min(18f,bounds.height()*.10f)));
+            c.drawText(String.valueOf(values.get(i)),cx,Math.max(top+p.getTextSize(),base-barH-5),p);
+            String label=labels.get(i);while(label.length()>9)label=label.substring(0,label.length()-1);if(label.length()<labels.get(i).length())label=label+"…";
+            c.drawText(label,cx,base+p.getTextSize()*1.35f,p);
         }
     }
 
