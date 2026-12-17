@@ -192,7 +192,7 @@ public class SlideView extends View {
                 p.setColor(s.color); p.setStyle(Paint.Style.STROKE); c.drawRoundRect(r,6,6,p);
             } else if("table".equals(s.type)) drawTable(c,r,s);
             else if("chart".equals(s.type)) drawChart(c,r,s);
-            } else if("circle".equals(s.type)) c.drawOval(r,p);
+            else if("circle".equals(s.type)) c.drawOval(r,p);
             else if("line".equals(s.type)) c.drawLine(x,y+rh/2,x+rw,y+rh/2,p);
             else if("arrow".equals(s.type)) {
                 float ey=y+rh/2, head=Math.max(14f,Math.min(rw*.22f,rh*.65f));

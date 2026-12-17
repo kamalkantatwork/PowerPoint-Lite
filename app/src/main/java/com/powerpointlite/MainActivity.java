@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
             if(out==null) throw new IOException("Unable to open the selected destination.");
             PptxWriter.write(out,slides);
             out.close();
-            toast("Editable PPTX exported. Text and slide order are included.");
+            toast("PPTX exported with supported text, images, shapes, tables and charts.");
         } catch(Exception e) {
             toast("PPTX export failed: "+e.getMessage());
         }
