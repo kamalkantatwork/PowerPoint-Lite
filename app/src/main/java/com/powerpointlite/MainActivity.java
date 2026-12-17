@@ -422,7 +422,7 @@ public class MainActivity extends Activity {
                 float ty=y+paint.getTextSize(); for(String line:(s.text==null?"":s.text).split("\\n")) { drawPdfWrapped(c,line,x+8,ty,w-16,paint,paint.getTextSize()*1.25f); ty+=paint.getTextSize()*1.35f; }
             } else if("table".equals(s.type)){drawPdfTable(c,new android.graphics.RectF(x,y,x+w,y+h),s);}
             else if("chart".equals(s.type)){drawPdfChart(c,new android.graphics.RectF(x,y,x+w,y+h),s);}
-            } else if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
+            else if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
             else if("line".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);}
             else if("arrow".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2-18,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2+18,paint);}
             else {paint.setStyle(Paint.Style.FILL);c.drawRoundRect(new android.graphics.RectF(x,y,x+w,y+h),12,12,paint);}
@@ -517,7 +517,6 @@ public class MainActivity extends Activity {
     }
     private void addTable() {
         SlideShape table=new SlideShape("table",0xFF3157D5,.13f,.27f,.72f,.43f);
-        table.textColor=Color.WHITE;
         table.text="Heading 1\tHeading 2\tHeading 3\nItem A\tValue A\tNotes\nItem B\tValue B\tNotes";
         slides.get(current).shapes.add(table); refresh(); autoSave();
         toast("Table added. Select it and use Edit object to change its cells.");

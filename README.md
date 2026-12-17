@@ -25,6 +25,7 @@ The workflow uses JDK 17, Gradle 8.9 and Android SDK Platform 35. The app's mini
 - Editable text boxes and vector shapes (rectangle, circle, arrow and line).
 - Move, resize, duplicate, delete and change the layer order of objects.
 - Add, position, resize and remove a slide image.
+- Add editable tables and bar charts; edit their cell values and chart data.
 - Speaker notes saved locally with the presentation.
 
 ### Import and export
@@ -41,7 +42,7 @@ The workflow uses JDK 17, Gradle 8.9 and Android SDK Platform 35. The app's mini
 
 ## Compatibility and known limitations
 
-PowerPoint Lite is a lightweight editor, not a full-fidelity Microsoft PowerPoint replacement. PPTX import is partial: only text and the first embedded picture per slide are imported; complex theme formatting, multiple pictures, charts, tables, SmartArt, audio/video, transitions and animations are not fully supported. Export writes supported editable elements but does not preserve every original PowerPoint feature. Speaker notes are stored in the app's local presentation file and are not currently exported as PowerPoint notes pages.
+PowerPoint Lite is a lightweight editor, not a full-fidelity Microsoft PowerPoint replacement. PPTX import is partial: only text and the first embedded picture per slide are imported; complex theme formatting, multiple pictures, PowerPoint tables and charts are not imported as editable data; SmartArt, audio/video, transitions and animations are not fully supported. Tables and bar charts created inside PowerPoint Lite can be exported as editable slide shapes. Export writes supported editable elements but does not preserve every original PowerPoint feature. Speaker notes are stored in the app's local presentation file and are not currently exported as PowerPoint notes pages.
 
 The app targets Android 10 and newer. Performance and visual layout can vary by device; the final APK should be checked on the intended tablet before relying on it for important presentations.
 
