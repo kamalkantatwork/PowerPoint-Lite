@@ -55,6 +55,7 @@ public class SlideView extends View {
     public void setTool(Tool t) { tool = t; invalidate(); }
     public void setOnShapeChangedListener(OnShapeChangedListener listener) { shapeChangedListener=listener; }
     public void setOnImageChangedListener(OnImageChangedListener listener) { imageChangedListener=listener; }
+    public int getSelectedShapeIndex() { return selectedShapeIndex; }
     public boolean deleteSelectedShape() {
         if(selectedShapeIndex<0 || selectedShapeIndex>=slide.shapes.size()) return false;
         slide.shapes.remove(selectedShapeIndex); selectedShapeIndex=-1;
@@ -166,7 +167,18 @@ public class SlideView extends View {
             p.setColor(s.color); p.setStrokeWidth(Math.max(3f,card.width()*.006f));
             p.setStyle(("line".equals(s.type)||"arrow".equals(s.type))?Paint.Style.STROKE:Paint.Style.FILL);
             RectF r=new RectF(x,y,x+rw,y+rh);
-            if("circle".equals(s.type)) c.drawOval(r,p);
+            if("textbox".equals(s.type)) {
+                p.setStyle(Paint.Style.FILL); p.setColor(s.textColor);
+                p.setTextSize(Math.max(12f,Math.min(54f,s.textSize*card.width()/900f)));
+                p.setTypeface(android.graphics.Typeface.create("sans-serif",(s.bold?android.graphics.Typeface.BOLD:0)|(s.italic?android.graphics.Typeface.ITALIC:0)));
+                String[] lines=(s.text==null?"":s.text).split("\\n");
+                float baseline=y+p.getTextSize()*1.25f;
+                for(String line:lines) { String remaining=line; while(!remaining.isEmpty()) {
+                    int cut=remaining.length(); while(cut>1 && p.measureText(remaining.substring(0,cut))>rw) cut--;
+                    c.drawText(remaining.substring(0,cut),x+6,baseline,p); baseline+=p.getTextSize()*1.3f; remaining=remaining.substring(cut);
+                }}
+                p.setColor(s.color); p.setStyle(Paint.Style.STROKE); c.drawRoundRect(r,6,6,p);
+            } else if("circle".equals(s.type)) c.drawOval(r,p);
             else if("line".equals(s.type)) c.drawLine(x,y+rh/2,x+rw,y+rh/2,p);
             else if("arrow".equals(s.type)) {
                 float ey=y+rh/2, head=Math.max(14f,Math.min(rw*.22f,rh*.65f));

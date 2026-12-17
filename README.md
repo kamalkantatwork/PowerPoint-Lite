@@ -31,6 +31,11 @@ No Google services are required at runtime. Android Studio/Gradle does require i
 ## Hardware notes
 The project is Java-only and declares no ABI-specific native libraries, so Android's build system can produce APKs that work on supported 32-bit and 64-bit ARM Android devices. The tablet's exact CPU ABI should still be confirmed on-device before final release testing.
 
+## Current editor capabilities
+- Editable text boxes with move/resize, text editing and basic style controls.
+- Object duplication and layer ordering.
+- Per-slide speaker notes stored locally on the device.
+
 ## Roadmap
 - Stage 2: robust PPTX package parsing, slide order/relationships, images, shapes and layout rendering.
 - Stage 3: editing text and objects; save/export PPTX with round-trip preservation tests.

@@ -119,6 +119,7 @@ public final class PptxWriter {
         String q="\\\"";
         String geom="rectangle".equals(s.type)?"rect":"circle".equals(s.type)?"ellipse":"line".equals(s.type)?"line":"rightArrow";
         String color=String.format(java.util.Locale.US,"%06X",s.color & 0xFFFFFF);
+        if("textbox".equals(s.type)) return "<p:sp><p:nvSpPr><p:cNvPr id="+q+id+q+" name="+q+"Text box"+q+"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="+q+x+q+" y="+q+y+q+"/><a:ext cx="+q+cx+q+" cy="+q+cy+q+"/></a:xfrm><a:prstGeom prst="+q+"rect"+q+"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="+q+"square"+q+" lIns="+q+"91440"+q+" rIns="+q+"91440"+q+"/><a:lstStyle/><a:p><a:r><a:rPr lang="+q+"en-US"+q+" sz="+q+(s.textSize*75)+q+" b="+q+(s.bold?1:0)+q+" i="+q+(s.italic?1:0)+q+"><a:solidFill><a:srgbClr val="+q+String.format(java.util.Locale.US,"%06X",s.textColor & 0xFFFFFF)+q+"/></a:solidFill></a:rPr><a:t xml:space="+q+"preserve"+q+">"+escape(s.text)+"</a:t></a:r></a:p></p:txBody></p:sp>";
         String fill=("line".equals(s.type)||"arrow".equals(s.type))?"<a:noFill/>":"<a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill>";
         String line="<a:ln w="+q+"19050"+q+"><a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill></a:ln>";
         return "<p:sp><p:nvSpPr><p:cNvPr id="+q+id+q+" name="+q+s.type+q+"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="+q+x+q+" y="+q+y+q+"/><a:ext cx="+q+cx+q+" cy="+q+cy+q+"/></a:xfrm><a:prstGeom prst="+q+geom+q+"><a:avLst/></a:prstGeom>"+fill+line+"</p:spPr></p:sp>";

@@ -8,6 +8,7 @@ public class Slide {
     public String title;
     public final List<String> paragraphs = new ArrayList<>();
     public String imagePath = "";
+    public String speakerNotes = "";
     // Image rectangle, normalized to the slide area (0..1).
     public float imageX = 0.62f, imageY = 0.28f, imageWidth = 0.30f, imageHeight = 0.42f;
     public int backgroundColor = Color.WHITE;

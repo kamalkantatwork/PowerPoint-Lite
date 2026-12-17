@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
         actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage); actionButton("Image layout",this::chooseImageLayout);
-        actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
+        actionButton("Add text box",this::addTextBox); actionButton("Edit object",this::editSelectedObject); actionButton("Duplicate object",this::duplicateSelectedObject); actionButton("Bring forward",()->moveSelectedObject(true)); actionButton("Send backward",()->moveSelectedObject(false)); actionButton("Speaker notes",this::editSpeakerNotes); actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
     }
     private void duplicateSlide() {
         Slide old=slides.get(current),copy=new Slide((old.title==null?"Slide":old.title)+" (copy)");
-        copy.imageX=old.imageX; copy.imageY=old.imageY; copy.imageWidth=old.imageWidth; copy.imageHeight=old.imageHeight; copy.paragraphs.addAll(old.paragraphs); for(SlideShape sh:old.shapes) copy.shapes.add(new SlideShape(sh.type,sh.color,sh.x,sh.y,sh.width,sh.height)); copy.imagePath=old.imagePath; copy.backgroundColor=old.backgroundColor; copy.titleColor=old.titleColor; copy.bodyColor=old.bodyColor; copy.layoutMode=old.layoutMode; copy.titleAlignment=old.titleAlignment; copy.bodyAlignment=old.bodyAlignment; copy.titleScale=old.titleScale; copy.bodyScale=old.bodyScale; copy.titleBold=old.titleBold; copy.bodyBold=old.bodyBold; copy.bodyItalic=old.bodyItalic; slides.add(current+1,copy); current++; refresh(); autoSave();
+        copy.imageX=old.imageX; copy.imageY=old.imageY; copy.imageWidth=old.imageWidth; copy.imageHeight=old.imageHeight; copy.speakerNotes=old.speakerNotes; copy.paragraphs.addAll(old.paragraphs); for(SlideShape sh:old.shapes) copy.shapes.add(sh.copy()); copy.imagePath=old.imagePath; copy.backgroundColor=old.backgroundColor; copy.titleColor=old.titleColor; copy.bodyColor=old.bodyColor; copy.layoutMode=old.layoutMode; copy.titleAlignment=old.titleAlignment; copy.bodyAlignment=old.bodyAlignment; copy.titleScale=old.titleScale; copy.bodyScale=old.bodyScale; copy.titleBold=old.titleBold; copy.bodyBold=old.bodyBold; copy.bodyItalic=old.bodyItalic; slides.add(current+1,copy); current++; refresh(); autoSave();
     }
     private void deleteSlide() {
         if(slides.size()==1){toast("At least one slide is required.");return;}
@@ -159,7 +159,7 @@ public class MainActivity extends Activity {
     private boolean writeDeck(String name) {
         try {
             JSONArray arr=new JSONArray();
-            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);o.put("imageX",s.imageX);o.put("imageY",s.imageY);o.put("imageWidth",s.imageWidth);o.put("imageHeight",s.imageHeight);o.put("backgroundColor",s.backgroundColor);o.put("titleColor",s.titleColor);o.put("bodyColor",s.bodyColor);o.put("layoutMode",s.layoutMode);o.put("titleAlignment",s.titleAlignment);o.put("bodyAlignment",s.bodyAlignment);o.put("titleScale",s.titleScale);o.put("bodyScale",s.bodyScale);o.put("titleBold",s.titleBold);o.put("bodyBold",s.bodyBold);o.put("bodyItalic",s.bodyItalic);JSONArray sa=new JSONArray();for(SlideShape sh:s.shapes){JSONObject so=new JSONObject();so.put("type",sh.type);so.put("color",sh.color);so.put("x",sh.x);so.put("y",sh.y);so.put("width",sh.width);so.put("height",sh.height);sa.put(so);}o.put("shapes",sa);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
+            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);o.put("imagePath",s.imagePath==null?"":s.imagePath);o.put("imageX",s.imageX);o.put("imageY",s.imageY);o.put("imageWidth",s.imageWidth);o.put("imageHeight",s.imageHeight);o.put("speakerNotes",s.speakerNotes);o.put("backgroundColor",s.backgroundColor);o.put("titleColor",s.titleColor);o.put("bodyColor",s.bodyColor);o.put("layoutMode",s.layoutMode);o.put("titleAlignment",s.titleAlignment);o.put("bodyAlignment",s.bodyAlignment);o.put("titleScale",s.titleScale);o.put("bodyScale",s.bodyScale);o.put("titleBold",s.titleBold);o.put("bodyBold",s.bodyBold);o.put("bodyItalic",s.bodyItalic);JSONArray sa=new JSONArray();for(SlideShape sh:s.shapes){JSONObject so=new JSONObject();so.put("type",sh.type);so.put("color",sh.color);so.put("x",sh.x);so.put("y",sh.y);so.put("width",sh.width);so.put("height",sh.height);so.put("text",sh.text);so.put("textColor",sh.textColor);so.put("textSize",sh.textSize);so.put("bold",sh.bold);so.put("italic",sh.italic);sa.put(so);}o.put("shapes",sa);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
             JSONObject deck=new JSONObject();deck.put("slides",arr);
             FileOutputStream out=openFileOutput(name,MODE_PRIVATE);out.write(deck.toString().getBytes(StandardCharsets.UTF_8));out.close();return true;
         } catch(Exception e){toast("Save failed: "+e.getMessage());return false;}
@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
             FileInputStream in=openFileInput(name);int count=in.read(bytes);in.close();
             JSONObject deck=new JSONObject(new String(bytes,0,count,StandardCharsets.UTF_8));JSONArray arr=deck.getJSONArray("slides");
             List<Slide> loaded=new ArrayList<>();
-            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");s.imageX=(float)o.optDouble("imageX",.62);s.imageY=(float)o.optDouble("imageY",.28);s.imageWidth=(float)o.optDouble("imageWidth",.30);s.imageHeight=(float)o.optDouble("imageHeight",.42);s.backgroundColor=o.optInt("backgroundColor",Color.WHITE);s.titleColor=o.optInt("titleColor",Color.rgb(25,38,65));s.bodyColor=o.optInt("bodyColor",Color.rgb(55,65,81));s.layoutMode=o.optInt("layoutMode",0);s.titleAlignment=o.optInt("titleAlignment",0);s.bodyAlignment=o.optInt("bodyAlignment",0);s.titleScale=o.optInt("titleScale",100);s.bodyScale=o.optInt("bodyScale",100);s.titleBold=o.optBoolean("titleBold",true);s.bodyBold=o.optBoolean("bodyBold",false);s.bodyItalic=o.optBoolean("bodyItalic",false);JSONArray sa=o.optJSONArray("shapes");if(sa!=null)for(int k=0;k<sa.length();k++){JSONObject so=sa.getJSONObject(k);s.shapes.add(new SlideShape(so.optString("type","rectangle"),so.optInt("color",0xFF3157D5),(float)so.optDouble("x",.58),(float)so.optDouble("y",.35),(float)so.optDouble("width",.23),(float)so.optDouble("height",.22)));}JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
+            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));s.imagePath=o.optString("imagePath","");s.imageX=(float)o.optDouble("imageX",.62);s.imageY=(float)o.optDouble("imageY",.28);s.imageWidth=(float)o.optDouble("imageWidth",.30);s.imageHeight=(float)o.optDouble("imageHeight",.42);s.speakerNotes=o.optString("speakerNotes","");s.backgroundColor=o.optInt("backgroundColor",Color.WHITE);s.titleColor=o.optInt("titleColor",Color.rgb(25,38,65));s.bodyColor=o.optInt("bodyColor",Color.rgb(55,65,81));s.layoutMode=o.optInt("layoutMode",0);s.titleAlignment=o.optInt("titleAlignment",0);s.bodyAlignment=o.optInt("bodyAlignment",0);s.titleScale=o.optInt("titleScale",100);s.bodyScale=o.optInt("bodyScale",100);s.titleBold=o.optBoolean("titleBold",true);s.bodyBold=o.optBoolean("bodyBold",false);s.bodyItalic=o.optBoolean("bodyItalic",false);JSONArray sa=o.optJSONArray("shapes");if(sa!=null)for(int k=0;k<sa.length();k++){JSONObject so=sa.getJSONObject(k);SlideShape sh=new SlideShape(so.optString("type","rectangle"),so.optInt("color",0xFF3157D5),(float)so.optDouble("x",.58),(float)so.optDouble("y",.35),(float)so.optDouble("width",.23),(float)so.optDouble("height",.22));sh.text=so.optString("text","");sh.textColor=so.optInt("textColor",0xFF172033);sh.textSize=so.optInt("textSize",26);sh.bold=so.optBoolean("bold",false);sh.italic=so.optBoolean("italic",false);s.shapes.add(sh);}JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
             if(!loaded.isEmpty()){slides.clear();slides.addAll(loaded);current=0;currentFile=name;}
             if(notify)toast("Presentation opened.");return true;
         }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
@@ -368,7 +368,11 @@ public class MainActivity extends Activity {
         for(SlideShape s:slide.shapes) {
             float x=82+s.x*1116,y=50+s.y*620,w=s.width*1116,h=s.height*620;
             paint.setColor(s.color);paint.setStrokeWidth(5);
-            if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
+            if("textbox".equals(s.type)) {
+                paint.setColor(s.textColor); paint.setTextSize(s.textSize);
+                paint.setTypeface(Typeface.create("sans-serif",(s.bold?Typeface.BOLD:0)|(s.italic?Typeface.ITALIC:0)));
+                float ty=y+paint.getTextSize(); for(String line:(s.text==null?"":s.text).split("\\n")) { drawPdfWrapped(c,line,x+8,ty,w-16,paint,paint.getTextSize()*1.25f); ty+=paint.getTextSize()*1.35f; }
+            } else if("circle".equals(s.type)){paint.setStyle(Paint.Style.FILL);c.drawOval(new android.graphics.RectF(x,y,x+w,y+h),paint);}
             else if("line".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);}
             else if("arrow".equals(s.type)){paint.setStyle(Paint.Style.STROKE);c.drawLine(x,y+h/2,x+w,y+h/2,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2-18,paint);c.drawLine(x+w,y+h/2,x+w-24,y+h/2+18,paint);}
             else {paint.setStyle(Paint.Style.FILL);c.drawRoundRect(new android.graphics.RectF(x,y,x+w,y+h),12,12,paint);}
@@ -413,6 +417,53 @@ public class MainActivity extends Activity {
 
 
 
+
+    private void addTextBox() {
+        SlideShape box=new SlideShape("textbox",0xFF3157D5,.22f,.35f,.52f,.22f);
+        box.text="Edit this text"; box.textColor=0xFF172033; box.textSize=30;
+        slides.get(current).shapes.add(box); refresh(); autoSave(); toast("Text box added. Select it and tap Edit object.");
+    }
+    private void editSelectedObject() {
+        int index=canvas.getSelectedShapeIndex();
+        if(index<0 || index>=slides.get(current).shapes.size()) { toast("Select an object first."); return; }
+        SlideShape sh=slides.get(current).shapes.get(index);
+        if(!"textbox".equals(sh.type)) {
+            String[] colors={"Blue","Red","Green","Orange","Black","White"};
+            int[] values={0xFF3157D5,0xFFE53935,0xFF16834A,0xFFEF8B22,Color.BLACK,Color.WHITE};
+            new AlertDialog.Builder(this).setTitle("Object colour").setItems(colors,(d,n)->{sh.color=values[n];refresh();autoSave();}).show();
+            return;
+        }
+        EditText text=new EditText(this); text.setMinLines(3); text.setGravity(Gravity.TOP); text.setText(sh.text);
+        new AlertDialog.Builder(this).setTitle("Edit text box").setView(text).setNegativeButton("Cancel",null)
+            .setNeutralButton("Text style",(d,n)->{
+                String[] styles={"Regular","Bold","Italic","Bold italic","Blue","Red","Green","Black"};
+                new AlertDialog.Builder(this).setTitle("Text style").setItems(styles,(dd,k)->{
+                    if(k<4){sh.bold=(k==1||k==3);sh.italic=(k==2||k==3);}
+                    else sh.textColor=new int[]{0xFF3157D5,0xFFE53935,0xFF16834A,Color.BLACK}[k-4];
+                    refresh();autoSave();
+                }).show();
+            }).setPositiveButton("Save",(d,n)->{sh.text=text.getText().toString();refresh();autoSave();}).show();
+    }
+    private void duplicateSelectedObject() {
+        int index=canvas.getSelectedShapeIndex();
+        if(index<0 || index>=slides.get(current).shapes.size()){toast("Select an object first.");return;}
+        SlideShape copy=slides.get(current).shapes.get(index).copy();
+        copy.x=Math.min(.78f,copy.x+.035f); copy.y=Math.min(.78f,copy.y+.035f);
+        slides.get(current).shapes.add(index+1,copy); refresh(); autoSave(); toast("Object duplicated.");
+    }
+    private void moveSelectedObject(boolean forward) {
+        List<SlideShape> objects=slides.get(current).shapes;
+        int index=canvas.getSelectedShapeIndex(), target=forward?index+1:index-1;
+        if(index<0 || index>=objects.size()){toast("Select an object first.");return;}
+        if(target<0 || target>=objects.size()){toast("Object is already at that layer.");return;}
+        Collections.swap(objects,index,target); refresh(); autoSave();
+    }
+    private void editSpeakerNotes() {
+        Slide s=slides.get(current); EditText notes=new EditText(this);
+        notes.setMinLines(5); notes.setGravity(Gravity.TOP); notes.setHint("Private notes for the presenter"); notes.setText(s.speakerNotes);
+        new AlertDialog.Builder(this).setTitle("Speaker notes — slide "+(current+1)).setView(notes)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save",(d,n)->{s.speakerNotes=notes.getText().toString();autoSave();toast("Speaker notes saved on this device.");}).show();
+    }
 
     private void addShape() {
         String[] types={"Rectangle","Circle","Arrow","Line"};
