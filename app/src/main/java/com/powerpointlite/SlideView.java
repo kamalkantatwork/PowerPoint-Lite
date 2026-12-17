@@ -50,7 +50,7 @@ public class SlideView extends View {
         c.drawColor(darkMode?Color.rgb(17,24,39):Color.rgb(242,245,250));
         RectF card = new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
         p.setColor(darkMode?Color.rgb(31,41,55):Color.WHITE); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
-        if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); return; }
+        if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); drawInk(c); return; }
         if (tool == Tool.WHITEBOARD) { c.drawColor(Color.WHITE); drawBoardLabel(c,w,h,"Whiteboard"); drawInk(c); return; }
 
         float left=w*.09f, top=h*.15f, maxW=w*.82f;
