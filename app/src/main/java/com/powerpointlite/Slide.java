@@ -12,6 +12,8 @@ public class Slide {
     public int titleColor = Color.rgb(25,38,65);
     public int bodyColor = Color.rgb(55,65,81);
     public int layoutMode = 0;
+    // 0 = left, 1 = centre, 2 = right
+    public int titleAlignment = 0, bodyAlignment = 0;
     public int titleScale = 100, bodyScale = 100;
     public boolean titleBold = true, bodyBold = false, bodyItalic = false;
     public final List<SlideShape> shapes = new ArrayList<>();

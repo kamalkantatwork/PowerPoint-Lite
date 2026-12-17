@@ -100,11 +100,11 @@ public final class PptxWriter {
     private static String slideXml(Slide slide,boolean hasImage) {
         StringBuilder shapes=new StringBuilder(tree());
         String title=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
-        int titleX=slide.layoutMode==2?3000000:914400;
+        int titleX=slide.titleAlignment==1?3000000:slide.titleAlignment==2?6096000:914400;
         int titleY=slide.layoutMode==2?2600000:685800;
-        shapes.append(shape(2,"Title",titleX,titleY,slide.layoutMode==2?6096000:10363200,1200000,title,3600*slide.titleScale/100,slide.titleBold,slide.titleColor,slide.layoutMode==2));
+        shapes.append(shape(2,"Title",titleX,titleY,slide.layoutMode==2?6096000:10363200,1200000,title,3600*slide.titleScale/100,slide.titleBold,slide.titleColor,slide.titleAlignment));
         StringBuilder body=new StringBuilder();
-        if(slide.layoutMode!=1 && slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr "+(slide.layoutMode==2?"algn=\"ctr\"":"marL=\"342900\" indent=\"-228600\"")+" >"+(slide.layoutMode==2?"":"<a:buChar char=\"•\"/>")+"</a:pPr><a:r><a:rPr lang=\"en-US\" sz=\""+(2200*slide.bodyScale/100)+"\" b=\""+(slide.bodyBold?1:0)+"\" i=\""+(slide.bodyItalic?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",slide.bodyColor & 0xFFFFFF)+"\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
+        if(slide.layoutMode!=1 && slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr algn=\""+(slide.bodyAlignment==1?"ctr":slide.bodyAlignment==2?"r":"l")+"\""+(slide.bodyAlignment==0?" marL=\"342900\" indent=\"-228600\"":"")+">"+(slide.bodyAlignment==0?"<a:buChar char=\"•\"/>":"")+"</a:pPr><a:r><a:rPr lang=\"en-US\" sz=\""+(2200*slide.bodyScale/100)+"\" b=\""+(slide.bodyBold?1:0)+"\" i=\""+(slide.bodyItalic?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",slide.bodyColor & 0xFFFFFF)+"\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
         if(body.length()==0) body.append("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
         shapes.append("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Content\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"914400\" y=\"2057400\"/><a:ext cx=\"").append(hasImage?"5600000":"10363200").append("\" cy=\"4114800\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/>").append(body).append("</p:txBody></p:sp>");
         int shapeId=5; for(SlideShape sh:slide.shapes) shapes.append(vectorShape(shapeId++,sh));
@@ -124,8 +124,9 @@ public final class PptxWriter {
         return "<p:sp><p:nvSpPr><p:cNvPr id="+q+id+q+" name="+q+s.type+q+"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="+q+x+q+" y="+q+y+q+"/><a:ext cx="+q+cx+q+" cy="+q+cy+q+"/></a:xfrm><a:prstGeom prst="+q+geom+q+"><a:avLst/></a:prstGeom>"+fill+line+"</p:spPr></p:sp>";
     }
 
-    private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold,int color,boolean centered) {
-        return "<p:sp><p:nvSpPr><p:cNvPr id=\""+id+"\" name=\""+name+"\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\""+x+"\" y=\""+y+"\"/><a:ext cx=\""+cx+"\" cy=\""+cy+"\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/><a:p><a:pPr "+(centered?"algn=\"ctr\"":"")+"/><a:r><a:rPr lang=\"en-US\" sz=\""+size+"\" b=\""+(bold?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",color & 0xFFFFFF)+"\"/></a:solidFill><a:latin typeface=\"Aptos Display\"/></a:rPr><a:t>"+escape(text)+"</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody></p:sp>";
+    private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold,int color,int alignment) {
+        String align=alignment==1?"ctr":alignment==2?"r":"l";
+        return "<p:sp><p:nvSpPr><p:cNvPr id=\""+id+"\" name=\""+name+"\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\""+x+"\" y=\""+y+"\"/><a:ext cx=\""+cx+"\" cy=\""+cy+"\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap=\"square\" lIns=\"0\" rIns=\"0\" tIns=\"0\" bIns=\"0\"/><a:lstStyle/><a:p><a:pPr algn=\""+align+"\"/><a:r><a:rPr lang=\"en-US\" sz=\""+size+"\" b=\""+(bold?1:0)+"\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",color & 0xFFFFFF)+"\"/></a:solidFill><a:latin typeface=\"Aptos Display\"/></a:rPr><a:t>"+escape(text)+"</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p></p:txBody></p:sp>";
     }
     private static String escape(String s) {
         if(s==null)return "";
