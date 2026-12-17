@@ -40,20 +40,26 @@ public class MainActivity extends Activity {
         darkMode=getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).getBoolean("dark_mode",false);
         slides.addAll(demoSlides());
         String last=getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).getString("last_file",null);
-        if(last!=null && new File(getFilesDir(),last).exists()) loadFile(last,false);
+        boolean restored=false;
+        if(last!=null && new File(getFilesDir(),last).exists()) restored=loadFile(last,false);
+        if(!restored && new File(getFilesDir(),"__recovery.json").exists()) {
+            loadFile("__recovery.json",false); currentFile=null;
+        }
         buildUi(); applyTheme(); refresh();
     }
     private void buildUi() {
         root=new LinearLayout(this); root.setOrientation(1); root.setPadding(8,6,8,6);
         top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(10,4,10,4);
         brand=new TextView(this); brand.setText("  POWERPOINT LITE"); brand.setTextSize(17); brand.setTypeface(null,1);
-        top.addView(brand,new LinearLayout.LayoutParams(0,54,1));
+        top.addView(brand,new LinearLayout.LayoutParams(170,54));
         topButton("＋ New",this::newDeck); topButton("▣ Open",this::openSaved);
         topButton("Save",this::saveDeck); topButton("Import",this::openPptx);
         topButton("Export PDF",this::createPdf); topButton("Export PPTX",this::createPptx);
         themeButton=button("☾"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
         presentButton=button("▶ Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
-        root.addView(top,new LinearLayout.LayoutParams(-1,-2));
+        HorizontalScrollView topScroll=new HorizontalScrollView(this);
+        topScroll.setHorizontalScrollBarEnabled(false); topScroll.addView(top);
+        root.addView(topScroll,new LinearLayout.LayoutParams(-1,-2));
 
         work=new LinearLayout(this); work.setOrientation(0); work.setPadding(0,8,0,8);
         left=new LinearLayout(this); left.setOrientation(1); left.setPadding(9,9,9,9);
@@ -76,7 +82,9 @@ public class MainActivity extends Activity {
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
         actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown); actionButton("Add image",this::pickImage); actionButton("Image layout",this::chooseImageLayout);
         actionButton("Add text box",this::addTextBox); actionButton("Edit object",this::editSelectedObject); actionButton("Duplicate object",this::duplicateSelectedObject); actionButton("Bring forward",()->moveSelectedObject(true)); actionButton("Send backward",()->moveSelectedObject(false)); actionButton("Speaker notes",this::editSpeakerNotes); actionButton("Background",this::chooseBackground); actionButton("Text colour",this::chooseTextColor); actionButton("Typography",this::chooseTypography); actionButton("Alignment",this::chooseAlignment); actionButton("Layout",this::chooseLayout); actionButton("Add shape",this::addShape); actionButton("Delete shape",this::deleteSelectedShape);
-        root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
+        HorizontalScrollView actionScroll=new HorizontalScrollView(this);
+        actionScroll.setHorizontalScrollBarEnabled(false); actionScroll.addView(actions);
+        root.addView(actionScroll,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
         tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(5,4,5,4);
@@ -172,10 +180,22 @@ public class MainActivity extends Activity {
             .setPositiveButton("Save",(d,w)->{
                 String n=safeName(name.getText().toString());if(n.isEmpty()){toast("Enter a name.");return;}
                 currentFile=n+".json";
-                if(writeDeck(currentFile)){getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putString("last_file",currentFile).apply();refresh();toast("Presentation saved.");}
+                if(writeDeck(currentFile)){
+                    writeDeck("__recovery.json");
+                    getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putString("last_file",currentFile).apply();
+                    refresh();toast("Presentation saved.");
+                }
             }).show();
     }
-    private void autoSave(){if(currentFile!=null)writeDeck(currentFile);}
+    private void autoSave(){
+        if(currentFile!=null) writeDeck(currentFile);
+        writeDeck("__recovery.json");
+    }
+
+    @Override protected void onPause() {
+        autoSave();
+        super.onPause();
+    }
     private void openSaved() {
         File[] files=getFilesDir().listFiles((dir,name)->name.endsWith(".json"));
         if(files==null||files.length==0){toast("No saved presentations yet.");return;}
