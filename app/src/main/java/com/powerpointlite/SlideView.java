@@ -40,7 +40,7 @@ public class SlideView extends View {
     public void setDarkMode(boolean enabled) { darkMode = enabled; invalidate(); }
 
     public void setSlide(Slide s, int number, int count) {
-        slide = s; slideNumber = number; slideCount = count;
+        slide = s; slideNumber = number; slideCount = count; selectedShapeIndex=-1; movingShape=false; resizingShape=false;
         slideImage=null;
         if(s.imagePath!=null && !s.imagePath.isEmpty()) {
             BitmapFactory.Options options=new BitmapFactory.Options();
