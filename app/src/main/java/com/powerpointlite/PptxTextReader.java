@@ -174,7 +174,7 @@ public final class PptxTextReader {
         } catch(Exception ignored) { }
     }
     private static String normalizePartTarget(String base,String target) {
-        String value=target.split("\\\\",-1).length>1?target.replace('\\\\','/'):target;
+        String value=target.replace('\\', '/');
         java.util.List<String> segments=new java.util.ArrayList<>();
         if(!value.startsWith("/")) for(String part:base.split("/")) if(!part.isEmpty()) segments.add(part);
         for(String part:value.split("/")) {
