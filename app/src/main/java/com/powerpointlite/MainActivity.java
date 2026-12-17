@@ -67,6 +67,7 @@ public class MainActivity extends Activity {
         actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER); actions.setPadding(4,5,4,5);
         actionButton("＋ Add slide",this::addSlide); actionButton("✎ Edit",this::editSlide);
         actionButton("▣ Duplicate",this::duplicateSlide); actionButton("⌫ Delete",this::deleteSlide);
+        actionButton("Move up",this::moveSlideUp); actionButton("Move down",this::moveSlideDown);
         root.addView(actions,new LinearLayout.LayoutParams(-1,-2));
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
@@ -301,6 +302,26 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    private void moveSlideUp() {
+        if(current<=0) { toast("This slide is already first."); return; }
+        Slide selected=slides.remove(current);
+        current--;
+        slides.add(current,selected);
+        refresh();
+        autoSave();
+        toast("Slide moved up.");
+    }
+
+    private void moveSlideDown() {
+        if(current>=slides.size()-1) { toast("This slide is already last."); return; }
+        Slide selected=slides.remove(current);
+        current++;
+        slides.add(current,selected);
+        refresh();
+        autoSave();
+        toast("Slide moved down.");
+    }
 
     private void previousSlide() {
         if(current>0) { current--; refresh(); }
