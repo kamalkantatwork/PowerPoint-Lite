@@ -59,6 +59,7 @@ public class SlideView extends View {
         c.drawColor(darkMode?Color.rgb(17,24,39):Color.rgb(242,245,250));
         RectF card = new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
         p.setColor(slide.backgroundColor); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
+        drawSlideShapes(c,card);
         if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); drawInk(c); return; }
         if (tool == Tool.WHITEBOARD) { c.drawColor(Color.WHITE); drawBoardLabel(c,w,h,"Whiteboard"); drawInk(c); return; }
 
@@ -119,6 +120,22 @@ public class SlideView extends View {
         }
     }
 
+    private void drawSlideShapes(Canvas c,RectF card) {
+        for(SlideShape s:slide.shapes) {
+            float x=card.left+s.x*card.width(), y=card.top+s.y*card.height();
+            float rw=s.width*card.width(), rh=s.height*card.height();
+            p.setColor(s.color); p.setStrokeWidth(Math.max(3f,card.width()*.006f));
+            p.setStyle(("line".equals(s.type)||"arrow".equals(s.type))?Paint.Style.STROKE:Paint.Style.FILL);
+            RectF r=new RectF(x,y,x+rw,y+rh);
+            if("circle".equals(s.type)) c.drawOval(r,p);
+            else if("line".equals(s.type)) c.drawLine(x,y+rh/2,x+rw,y+rh/2,p);
+            else if("arrow".equals(s.type)) {
+                float ey=y+rh/2, head=Math.max(14f,Math.min(rw*.22f,rh*.65f));
+                c.drawLine(x,ey,x+rw,ey,p); c.drawLine(x+rw,ey,x+rw-head,ey-head,p); c.drawLine(x+rw,ey,x+rw-head,ey+head,p);
+            } else c.drawRoundRect(r,Math.min(12,rh*.12f),Math.min(12,rh*.12f),p);
+        }
+        p.setStyle(Paint.Style.FILL);
+    }
     private void drawBoardLabel(Canvas c,float w,float h,String label) {
         p.setColor(tool==Tool.BLACKBOARD?Color.WHITE:Color.DKGRAY); p.setTextSize(24);
         c.drawText(label+" — draw with your finger",w*.05f,h*.08f,p);
