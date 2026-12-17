@@ -221,7 +221,11 @@ public class MainActivity extends Activity {
             writePptx(data.getData());
             return;
         }
-        if(req==PICK_IMAGE&&res==RESULT_OK&&data!=null&&data.getData()!=null) {\n            importImage(data.getData());\n            return;\n        }\n        if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
+        if(req==PICK_IMAGE&&res==RESULT_OK&&data!=null&&data.getData()!=null) {
+            importImage(data.getData());
+            return;
+        }
+        if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
             List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
             toast("Imported "+slides.size()+" slides (text preview only).");
         }catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open PPTX").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
