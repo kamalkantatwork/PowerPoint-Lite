@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.powerpointlite'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.powerpointlite'
+        minSdk 29
+        targetSdk 29
+        versionCode 1
+        versionName '0.1.0'
+        // Pure Java/framework MVP: supports ARMv7 and ARM64 without native ABI dependencies.
+    }
+}

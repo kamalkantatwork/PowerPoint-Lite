@@ -1,0 +1,134 @@
+package com.powerpointlite;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.MotionEvent;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class SlideView extends View {
+    public enum Tool { NONE, LASER, PEN, HIGHLIGHTER, SPOTLIGHT, MAGNIFIER, BLACKBOARD, WHITEBOARD }
+    private final Paint p = new Paint(3);
+    private final List<Path> ink = new ArrayList<>();
+    private final List<Integer> inkColors = new ArrayList<>();
+    private final List<Float> inkWidths = new ArrayList<>();
+    private Slide slide = new Slide("Welcome to PowerPoint Lite");
+    private Tool tool = Tool.NONE;
+    private float pointerX = -100, pointerY = -100;
+    private boolean pointerVisible = false;
+    private int slideNumber = 1, slideCount = 1;
+    private long timerEnd = 0;
+    private String timerText = "";
+    private boolean reveal = false;
+
+    public SlideView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+
+    public void setSlide(Slide s, int number, int count) {
+        slide = s; slideNumber = number; slideCount = count;
+        ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate();
+    }
+    public void setTool(Tool t) { tool = t; invalidate(); }
+    public Tool getTool() { return tool; }
+    public void clearInk() { ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate(); }
+    public void setTimerSeconds(int seconds) {
+        timerEnd = System.currentTimeMillis() + seconds * 1000L;
+        postInvalidate();
+    }
+    public void toggleReveal() { reveal = !reveal; invalidate(); }
+
+    @Override protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        float w=getWidth(), h=getHeight();
+        c.drawColor(Color.rgb(242,245,250));
+        RectF card = new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
+        p.setColor(Color.WHITE); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
+        if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); return; }
+        if (tool == Tool.WHITEBOARD) { c.drawColor(Color.WHITE); drawBoardLabel(c,w,h,"Whiteboard"); drawInk(c); return; }
+
+        float left=w*.09f, top=h*.15f, maxW=w*.82f;
+        p.setColor(Color.rgb(25,38,65)); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        p.setTextSize(Math.max(22,h*.075f)); p.setStyle(Paint.Style.FILL);
+        drawWrapped(c, slide.title == null ? "Untitled slide" : slide.title, left, top, maxW, p);
+        float y=top+Math.max(38,h*.11f);
+        p.setTypeface(android.graphics.Typeface.create("sans-serif",0));
+        p.setTextSize(Math.max(16,h*.042f)); p.setColor(Color.rgb(55,65,81));
+        if (!reveal) {
+            for (String line : slide.paragraphs) {
+                y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
+                if (y>h*.78f) break;
+            }
+        } else {
+            p.setColor(Color.rgb(49,87,213)); p.setTextSize(Math.max(18,h*.05f));
+            c.drawText("Content hidden — tap Reveal to show",left,y,p);
+        }
+        drawInk(c);
+        p.setColor(Color.GRAY); p.setTextSize(Math.max(11,h*.025f));
+        c.drawText(slideNumber+" / "+slideCount,w*.88f,h*.91f,p);
+
+        if (tool==Tool.SPOTLIGHT && pointerVisible) {
+            p.setColor(0xCC000000); c.drawRect(0,0,w,h,p);
+            p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR));
+            c.drawCircle(pointerX,pointerY,Math.min(w,h)*.12f,p);
+            p.setXfermode(null);
+        } else if (tool==Tool.LASER && pointerVisible) {
+            p.setColor(Color.RED); p.setShadowLayer(16,0,0,Color.RED);
+            c.drawCircle(pointerX,pointerY,Math.max(7,h*.012f),p); p.clearShadowLayer();
+        } else if (tool==Tool.MAGNIFIER && pointerVisible) {
+            p.setColor(0x553157D5); p.setStyle(Paint.Style.FILL);
+            c.drawCircle(pointerX,pointerY,Math.min(w,h)*.13f,p);
+            p.setColor(Color.rgb(49,87,213)); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(4);
+            c.drawCircle(pointerX,pointerY,Math.min(w,h)*.13f,p); p.setStyle(Paint.Style.FILL);
+        }
+        if (timerEnd>0) {
+            long remain=Math.max(0,(timerEnd-System.currentTimeMillis())/1000);
+            timerText=String.format(java.util.Locale.US,"%02d:%02d",remain/60,remain%60);
+            p.setColor(Color.rgb(20,30,50)); p.setTextSize(Math.max(16,h*.04f));
+            c.drawRoundRect(new RectF(w*.78f,h*.06f,w*.94f,h*.13f),12,12,p);
+            p.setColor(Color.WHITE); c.drawText(timerText,w*.81f,h*.11f,p);
+            if (remain>0) postInvalidateDelayed(500);
+        }
+    }
+
+    private void drawBoardLabel(Canvas c,float w,float h,String label) {
+        p.setColor(tool==Tool.BLACKBOARD?Color.WHITE:Color.DKGRAY); p.setTextSize(24);
+        c.drawText(label+" — draw with your finger",w*.05f,h*.08f,p);
+    }
+    private float drawWrapped(Canvas c,String text,float x,float y,float width,Paint paint) {
+        if (text==null) return y;
+        String[] words=text.split("\\s+"); String line="";
+        float lineHeight=paint.getTextSize()*1.35f;
+        for(String word:words) {
+            String test=line.isEmpty()?word:line+" "+word;
+            if(paint.measureText(test)>width && !line.isEmpty()) { c.drawText(line,x,y,paint); y+=lineHeight; line=word; }
+            else line=test;
+        }
+        if(!line.isEmpty()){c.drawText(line,x,y,paint); y+=lineHeight;}
+        return y;
+    }
+    private void drawInk(Canvas c) {
+        for(int i=0;i<ink.size();i++){p.setColor(inkColors.get(i));p.setStrokeWidth(inkWidths.get(i));p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);c.drawPath(ink.get(i),p);}
+        p.setStyle(Paint.Style.FILL);
+    }
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        float x=e.getX(),y=e.getY();
+        if(tool==Tool.LASER||tool==Tool.SPOTLIGHT||tool==Tool.MAGNIFIER) {
+            pointerX=x;pointerY=y;pointerVisible=e.getAction()!=MotionEvent.ACTION_UP; invalidate(); return true;
+        }
+        if(tool==Tool.PEN||tool==Tool.HIGHLIGHTER||tool==Tool.BLACKBOARD||tool==Tool.WHITEBOARD) {
+            if(e.getAction()==MotionEvent.ACTION_DOWN) {
+                Path path=new Path();path.moveTo(x,y);ink.add(path);
+                inkColors.add(tool==Tool.HIGHLIGHTER?0x66FFD54F:(tool==Tool.BLACKBOARD?Color.WHITE:Color.rgb(220,45,55)));
+                inkWidths.add(tool==Tool.HIGHLIGHTER?24f:5f); invalidate(); return true;
+            } else if(e.getAction()==MotionEvent.ACTION_MOVE && !ink.isEmpty()) {
+                ink.get(ink.size()-1).lineTo(x,y); invalidate(); return true;
+            } else if(e.getAction()==MotionEvent.ACTION_UP) return true;
+        }
+        return true;
+    }
+}
