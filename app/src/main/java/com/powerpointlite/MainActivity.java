@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
     private static final int CREATE_PDF=43;
     private static final int CREATE_PPTX=44;
     private final List<Slide> slides=new ArrayList<>();
-    private LinearLayout root,top,left,thumbs,actions,tools;
+    private LinearLayout root,top,left,thumbs,actions,tools,work;
     private TextView brand,status;
     private Button themeButton,presentButton;
     private SlideView canvas;
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
         presentButton=button("▶ Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
 
-        LinearLayout work=new LinearLayout(this); work.setOrientation(0); work.setPadding(0,8,0,8);
+        work=new LinearLayout(this); work.setOrientation(0); work.setPadding(0,8,0,8);
         left=new LinearLayout(this); left.setOrientation(1); left.setPadding(9,9,9,9);
         TextView label=new TextView(this); label.setText("SLIDES"); label.setTextSize(12); label.setTypeface(null,1);
         label.setPadding(8,4,4,10); left.addView(label);
@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
         work.addView(left,new LinearLayout.LayoutParams(0,-1,0.25f));
         LinearLayout stage=new LinearLayout(this); stage.setGravity(Gravity.CENTER); stage.setPadding(10,8,8,8);
         canvas=new SlideView(this);
+        canvas.setOnNavigationListener(new SlideView.OnNavigationListener(){ public void onPrevious(){previousSlide();} public void onNext(){nextSlide();} });
         canvas.setOnShapeChangedListener(()->autoSave());
         canvas.setOnImageChangedListener(()->{autoSave();toast("Image position saved.");});
         stage.addView(canvas,new LinearLayout.LayoutParams(-1,-1));
@@ -195,8 +196,31 @@ public class MainActivity extends Activity {
         }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
     }
     private void setPresenting(boolean value) {
-        presenting=value;left.setVisibility(value?View.GONE:View.VISIBLE);actions.setVisibility(value?View.GONE:View.VISIBLE);
-        presentButton.setText(value?"Exit show":"Present");
+        presenting=value;
+        left.setVisibility(value?View.GONE:View.VISIBLE);
+        actions.setVisibility(value?View.GONE:View.VISIBLE);
+        canvas.setPresentationMode(value);
+        LinearLayout stage=(LinearLayout)work.getChildAt(1);
+        LinearLayout.LayoutParams stageParams=(LinearLayout.LayoutParams)stage.getLayoutParams();
+        stageParams.width=0; stageParams.weight=value?1f:.75f; stage.setLayoutParams(stageParams);
+        presentButton.setText(value?"Exit show":"▶ Present");
+        if(value) canvas.setTool(SlideView.Tool.NONE);
+        refresh();
+    }
+
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if(presenting && event.getAction()==android.view.KeyEvent.ACTION_DOWN) {
+            int key=event.getKeyCode();
+            if(key==android.view.KeyEvent.KEYCODE_DPAD_RIGHT || key==android.view.KeyEvent.KEYCODE_PAGE_DOWN || key==android.view.KeyEvent.KEYCODE_SPACE) { nextSlide(); return true; }
+            if(key==android.view.KeyEvent.KEYCODE_DPAD_LEFT || key==android.view.KeyEvent.KEYCODE_PAGE_UP) { previousSlide(); return true; }
+            if(key==android.view.KeyEvent.KEYCODE_ESCAPE) { setPresenting(false); return true; }
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override public void onBackPressed() {
+        if(presenting) setPresenting(false);
+        else super.onBackPressed();
     }
     private void toggleTheme() {
         darkMode=!darkMode;getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putBoolean("dark_mode",darkMode).apply();

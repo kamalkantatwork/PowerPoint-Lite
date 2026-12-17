@@ -17,8 +17,12 @@ import java.util.List;
 public class SlideView extends View {
     public interface OnShapeChangedListener { void onShapeChanged(); }
     public interface OnImageChangedListener { void onImageChanged(); }
+    public interface OnNavigationListener { void onPrevious(); void onNext(); }
     private OnShapeChangedListener shapeChangedListener;
     private OnImageChangedListener imageChangedListener;
+    private OnNavigationListener navigationListener;
+    private boolean presentationMode=false;
+    private float gestureDownX,gestureDownY;
     private boolean movingImage=false, resizingImage=false;
     private int selectedShapeIndex=-1;
     private boolean resizingShape=false, movingShape=false;
@@ -55,6 +59,8 @@ public class SlideView extends View {
     public void setTool(Tool t) { tool = t; invalidate(); }
     public void setOnShapeChangedListener(OnShapeChangedListener listener) { shapeChangedListener=listener; }
     public void setOnImageChangedListener(OnImageChangedListener listener) { imageChangedListener=listener; }
+    public void setOnNavigationListener(OnNavigationListener listener) { navigationListener=listener; }
+    public void setPresentationMode(boolean enabled) { presentationMode=enabled; invalidate(); }
     public int getSelectedShapeIndex() { return selectedShapeIndex; }
     public boolean deleteSelectedShape() {
         if(selectedShapeIndex<0 || selectedShapeIndex>=slide.shapes.size()) return false;
@@ -216,6 +222,24 @@ public class SlideView extends View {
     }
     @Override public boolean onTouchEvent(MotionEvent e) {
         float x=e.getX(),y=e.getY();
+        if(presentationMode && tool==Tool.NONE) {
+            if(e.getActionMasked()==MotionEvent.ACTION_DOWN) {
+                gestureDownX=x; gestureDownY=y; return true;
+            }
+            if(e.getActionMasked()==MotionEvent.ACTION_UP) {
+                float dx=x-gestureDownX, dy=y-gestureDownY;
+                if(Math.abs(dx)>Math.max(55f,getWidth()*.08f) && Math.abs(dx)>Math.abs(dy)*1.2f) {
+                    if(navigationListener!=null) { if(dx<0) navigationListener.onNext(); else navigationListener.onPrevious(); }
+                } else if(Math.abs(dx)<getWidth()*.08f && Math.abs(dy)<getHeight()*.08f) {
+                    if(navigationListener!=null) {
+                        if(x<getWidth()*.28f) navigationListener.onPrevious();
+                        else if(x>getWidth()*.72f) navigationListener.onNext();
+                    }
+                }
+                return true;
+            }
+            return true;
+        }
         if(tool==Tool.LASER||tool==Tool.SPOTLIGHT||tool==Tool.MAGNIFIER) {
             pointerX=x;pointerY=y;pointerVisible=e.getAction()!=MotionEvent.ACTION_UP; invalidate(); return true;
         }
