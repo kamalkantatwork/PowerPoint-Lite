@@ -474,7 +474,7 @@ public class MainActivity extends Activity {
     private void addTable() {
         SlideShape table=new SlideShape("table",0xFF3157D5,.13f,.27f,.72f,.43f);
         table.textColor=Color.WHITE;
-        table.text="Heading 1\\tHeading 2\\tHeading 3\\nItem A\\tValue A\\tNotes\\nItem B\\tValue B\\tNotes";
+        table.text="Heading 1\tHeading 2\tHeading 3\nItem A\tValue A\tNotes\nItem B\tValue B\tNotes";
         slides.get(current).shapes.add(table); refresh(); autoSave();
         toast("Table added. Select it and use Edit object to change its cells.");
     }
@@ -487,24 +487,24 @@ public class MainActivity extends Activity {
     private void editStructuredObject(SlideShape sh) {
         boolean table="table".equals(sh.type);
         EditText editor=new EditText(this); editor.setMinLines(5); editor.setGravity(Gravity.TOP);
-        editor.setText(table?(sh.text==null?"":sh.text.replace("\\t"," | ")):(sh.text==null?"":sh.text.replace("\\t",", ")));
+        editor.setText(table?(sh.text==null?"":sh.text.replace("\t"," | ")):(sh.text==null?"":sh.text.replace("\t",", ")));
         editor.setHint(table?"One row per line; separate cells with |":"One category and number per line, e.g. Books, 12");
         new AlertDialog.Builder(this).setTitle(table?"Edit table cells":"Edit chart data")
             .setMessage(table?"Use | between columns and a new line for each row.":"Enter one category and numeric value per line.")
             .setView(editor).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,n)->{
                 String raw=editor.getText().toString(); StringBuilder normalized=new StringBuilder();
-                for(String line:raw.split("\\n")) {
+                for(String line:raw.split("\n")) {
                     if(line.trim().isEmpty()) continue;
-                    String[] cells=table?line.split("\\|",-1):line.split("[,|\\t]",2);
+                    String[] cells=table?line.split("\\|",-1):line.split("[,|\t]",2);
                     if(table) {
-                        for(int i=0;i<cells.length;i++){if(i>0)normalized.append('\\t');normalized.append(cells[i].trim());}
+                        for(int i=0;i<cells.length;i++){if(i>0)normalized.append('\t');normalized.append(cells[i].trim());}
                     } else {
                         if(cells.length<2) continue;
                         try { Float.parseFloat(cells[1].trim()); }
                         catch(Exception invalid) { continue; }
-                        normalized.append(cells[0].trim()).append('\\t').append(cells[1].trim());
+                        normalized.append(cells[0].trim()).append('\t').append(cells[1].trim());
                     }
-                    normalized.append('\\n');
+                    normalized.append('\n');
                 }
                 if(normalized.length()==0){toast(table?"Enter at least one table row.":"Enter valid category and numeric value pairs.");return;}
                 sh.text=normalized.toString().trim(); refresh(); autoSave(); toast(table?"Table updated.":"Chart updated.");
