@@ -58,17 +58,17 @@ public class SlideView extends View {
         float w=getWidth(), h=getHeight();
         c.drawColor(darkMode?Color.rgb(17,24,39):Color.rgb(242,245,250));
         RectF card = new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
-        p.setColor(darkMode?Color.rgb(31,41,55):Color.WHITE); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
+        p.setColor(slide.backgroundColor); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
         if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); drawInk(c); return; }
         if (tool == Tool.WHITEBOARD) { c.drawColor(Color.WHITE); drawBoardLabel(c,w,h,"Whiteboard"); drawInk(c); return; }
 
         float left=w*.09f, top=h*.15f, maxW=w*.82f;
-        p.setColor(darkMode?Color.rgb(241,245,249):Color.rgb(25,38,65)); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        p.setColor(slide.titleColor); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
         p.setTextSize(Math.max(22,h*.075f)); p.setStyle(Paint.Style.FILL);
         drawWrapped(c, slide.title == null ? "Untitled slide" : slide.title, left, top, maxW, p);
         float y=top+Math.max(38,h*.11f);
         p.setTypeface(android.graphics.Typeface.create("sans-serif",0));
-        p.setTextSize(Math.max(16,h*.042f)); p.setColor(darkMode?Color.rgb(203,213,225):Color.rgb(55,65,81));
+        p.setTextSize(Math.max(16,h*.042f)); p.setColor(slide.bodyColor);
         if (!reveal) {
             for (String line : slide.paragraphs) {
                 y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
