@@ -73,7 +73,10 @@ public final class PptxWriter {
     private static String contentTypes(int count) {
         StringBuilder s = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>");
         for (int i=1;i<=count;i++) s.append("<Override PartName=\"/ppt/slides/slide").append(i).append(".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>");
-        return s.insert(s.indexOf("</Types>"),"<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>").append("</Types>").toString();
+        int insertAt=s.indexOf("<Override");
+        if(insertAt<0) insertAt=s.length();
+        s.insert(insertAt,"<Default Extension=\"jpg\" ContentType=\"image/jpeg\"/>");
+        return s.append("</Types>").toString();
     }
     private static String presentation(int count) {
         StringBuilder ids=new StringBuilder();
