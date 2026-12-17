@@ -190,6 +190,8 @@ public class SlideView extends View {
                     c.drawText(remaining.substring(0,cut),x+6,baseline,p); baseline+=p.getTextSize()*1.3f; remaining=remaining.substring(cut);
                 }}
                 p.setColor(s.color); p.setStyle(Paint.Style.STROKE); c.drawRoundRect(r,6,6,p);
+            } else if("table".equals(s.type)) drawTable(c,r,s);
+            else if("chart".equals(s.type)) drawChart(c,r,s);
             } else if("circle".equals(s.type)) c.drawOval(r,p);
             else if("line".equals(s.type)) c.drawLine(x,y+rh/2,x+rw,y+rh/2,p);
             else if("arrow".equals(s.type)) {
@@ -206,6 +208,56 @@ public class SlideView extends View {
         }
         p.setStyle(Paint.Style.FILL);
     }
+    private void drawTable(Canvas c,RectF bounds,SlideShape shape) {
+        String[] rows=(shape.text==null?"":shape.text).split("\\n",-1);
+        int columns=1;
+        for(String row:rows) columns=Math.max(columns,row.split("\\t",-1).length);
+        if(rows.length==0 || columns==0) return;
+        float cellW=bounds.width()/columns, cellH=bounds.height()/rows.length;
+        for(int r=0;r<rows.length;r++) {
+            String[] cells=rows[r].split("\\t",-1);
+            for(int col=0;col<columns;col++) {
+                RectF cell=new RectF(bounds.left+col*cellW,bounds.top+r*cellH,bounds.left+(col+1)*cellW,bounds.top+(r+1)*cellH);
+                p.setStyle(Paint.Style.FILL); p.setColor(r==0?shape.color:Color.WHITE); c.drawRect(cell,p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setColor(Color.GRAY); c.drawRect(cell,p);
+                p.setStyle(Paint.Style.FILL); p.setColor(r==0?Color.WHITE:shape.textColor);
+                p.setTextSize(Math.max(9f,Math.min(18f,cellH*.34f)));
+                String value=col<cells.length?cells[col]:"";
+                while(value.length()>1 && p.measureText(value)>cellW-10) value=value.substring(0,value.length()-1);
+                if(col<cells.length && !value.equals(cells[col])) value=value+"…";
+                c.drawText(value,cell.left+5,cell.centerY()+p.getTextSize()*.34f,p);
+            }
+        }
+    }
+    private void drawChart(Canvas c,RectF bounds,SlideShape shape) {
+        List<String> labels=new ArrayList<>(); List<Float> values=new ArrayList<>(); float max=0;
+        for(String line:(shape.text==null?"":shape.text).split("\\n")) {
+            String[] pair=line.split("\\t",2);
+            if(pair.length<2) pair=line.split(",",2);
+            if(pair.length<2) continue;
+            try { float value=Float.parseFloat(pair[1].trim()); labels.add(pair[0].trim()); values.add(value); max=Math.max(max,value); }
+            catch(Exception ignored) { }
+        }
+        if(values.isEmpty()) return;
+        max=Math.max(1,max);
+        float left=bounds.left+bounds.width()*.08f, right=bounds.right-bounds.width()*.04f;
+        float top=bounds.top+bounds.height()*.12f, base=bounds.top+bounds.height()*.78f;
+        p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2); p.setColor(Color.GRAY); c.drawLine(left,top,left,base,p); c.drawLine(left,base,right,base,p);
+        float slot=(right-left)/values.size(), barW=slot*.58f;
+        for(int i=0;i<values.size();i++) {
+            float barH=(base-top)*Math.max(0,values.get(i))/max;
+            float cx=left+slot*(i+.5f);
+            p.setStyle(Paint.Style.FILL); p.setColor(shape.color);
+            c.drawRoundRect(new RectF(cx-barW/2,base-barH,cx+barW/2,base),5,5,p);
+            p.setColor(shape.textColor); p.setTextSize(Math.max(9f,Math.min(15f,bounds.height()*.10f))); p.setTextAlign(Paint.Align.CENTER);
+            c.drawText(String.valueOf(values.get(i)),cx,Math.max(top+p.getTextSize(),base-barH-5),p);
+            String label=labels.get(i); while(label.length()>9) label=label.substring(0,label.length()-1);
+            if(label.length()<labels.get(i).length()) label=label+"…";
+            c.drawText(label,cx,base+p.getTextSize()*1.35f,p);
+        }
+        p.setTextAlign(Paint.Align.LEFT); p.setStyle(Paint.Style.FILL);
+    }
+
     private void drawBoardLabel(Canvas c,float w,float h,String label) {
         p.setColor(tool==Tool.BLACKBOARD?Color.WHITE:Color.DKGRAY); p.setTextSize(24);
         c.drawText(label+" — draw with your finger",w*.05f,h*.08f,p);
