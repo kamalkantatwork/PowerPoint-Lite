@@ -15,6 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SlideView extends View {
+    public interface OnShapeChangedListener { void onShapeChanged(); }
+    private OnShapeChangedListener shapeChangedListener;
+    private int selectedShapeIndex=-1;
+    private boolean resizingShape=false, movingShape=false;
+    private float downX,downY,originalX,originalY,originalW,originalH;
     public enum Tool { NONE, LASER, PEN, HIGHLIGHTER, SPOTLIGHT, MAGNIFIER, BLACKBOARD, WHITEBOARD }
     private final Paint p = new Paint(3);
     private final List<Path> ink = new ArrayList<>();
@@ -45,6 +50,13 @@ public class SlideView extends View {
         ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate();
     }
     public void setTool(Tool t) { tool = t; invalidate(); }
+    public void setOnShapeChangedListener(OnShapeChangedListener listener) { shapeChangedListener=listener; }
+    public boolean deleteSelectedShape() {
+        if(selectedShapeIndex<0 || selectedShapeIndex>=slide.shapes.size()) return false;
+        slide.shapes.remove(selectedShapeIndex); selectedShapeIndex=-1;
+        invalidate(); if(shapeChangedListener!=null) shapeChangedListener.onShapeChanged();
+        return true;
+    }
     public Tool getTool() { return tool; }
     public void clearInk() { ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate(); }
     public void setTimerSeconds(int seconds) {
@@ -121,7 +133,8 @@ public class SlideView extends View {
     }
 
     private void drawSlideShapes(Canvas c,RectF card) {
-        for(SlideShape s:slide.shapes) {
+        for(int index=0;index<slide.shapes.size();index++) {
+            SlideShape s=slide.shapes.get(index);
             float x=card.left+s.x*card.width(), y=card.top+s.y*card.height();
             float rw=s.width*card.width(), rh=s.height*card.height();
             p.setColor(s.color); p.setStrokeWidth(Math.max(3f,card.width()*.006f));
@@ -133,6 +146,13 @@ public class SlideView extends View {
                 float ey=y+rh/2, head=Math.max(14f,Math.min(rw*.22f,rh*.65f));
                 c.drawLine(x,ey,x+rw,ey,p); c.drawLine(x+rw,ey,x+rw-head,ey-head,p); c.drawLine(x+rw,ey,x+rw-head,ey+head,p);
             } else c.drawRoundRect(r,Math.min(12,rh*.12f),Math.min(12,rh*.12f),p);
+            if(index==selectedShapeIndex && tool==Tool.NONE) {
+                p.setColor(Color.rgb(37,99,235)); p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(Math.max(2f,card.width()*.004f));
+                c.drawRect(r,p); p.setStyle(Paint.Style.FILL);
+                float handle=Math.max(12f,card.width()*.014f);
+                c.drawCircle(r.right,r.bottom,handle,p);
+            }
         }
         p.setStyle(Paint.Style.FILL);
     }
@@ -161,6 +181,7 @@ public class SlideView extends View {
         if(tool==Tool.LASER||tool==Tool.SPOTLIGHT||tool==Tool.MAGNIFIER) {
             pointerX=x;pointerY=y;pointerVisible=e.getAction()!=MotionEvent.ACTION_UP; invalidate(); return true;
         }
+        if(tool==Tool.NONE) return handleShapeTouch(e,x,y);
         if(tool==Tool.PEN||tool==Tool.HIGHLIGHTER||tool==Tool.BLACKBOARD||tool==Tool.WHITEBOARD) {
             if(e.getAction()==MotionEvent.ACTION_DOWN) {
                 Path path=new Path();path.moveTo(x,y);ink.add(path);
@@ -169,6 +190,52 @@ public class SlideView extends View {
             } else if(e.getAction()==MotionEvent.ACTION_MOVE && !ink.isEmpty()) {
                 ink.get(ink.size()-1).lineTo(x,y); invalidate(); return true;
             } else if(e.getAction()==MotionEvent.ACTION_UP) return true;
+        }
+        return true;
+    }
+
+    private boolean handleShapeTouch(MotionEvent e,float x,float y) {
+        float w=getWidth(),h=getHeight();
+        RectF card=new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN) {
+            selectedShapeIndex=-1; resizingShape=false; movingShape=false;
+            for(int i=slide.shapes.size()-1;i>=0;i--) {
+                SlideShape sh=slide.shapes.get(i);
+                float sx=card.left+sh.x*card.width(), sy=card.top+sh.y*card.height();
+                float sw=sh.width*card.width(), shh=sh.height*card.height();
+                float pad=Math.max(16f,Math.min(w,h)*.025f);
+                if(x>=sx-pad && x<=sx+sw+pad && y>=sy-pad && y<=sy+shh+pad) {
+                    selectedShapeIndex=i;
+                    float handle=Math.max(18f,card.width()*.025f);
+                    resizingShape=x>=sx+sw-handle*1.5f && y>=sy+shh-handle*1.5f;
+                    movingShape=!resizingShape;
+                    SlideShape chosen=slide.shapes.get(i);
+                    downX=x; downY=y; originalX=chosen.x; originalY=chosen.y;
+                    originalW=chosen.width; originalH=chosen.height;
+                    invalidate(); return true;
+                }
+            }
+            invalidate(); return true;
+        }
+        if(action==MotionEvent.ACTION_MOVE && selectedShapeIndex>=0 &&
+                (movingShape||resizingShape)) {
+            SlideShape sh=slide.shapes.get(selectedShapeIndex);
+            float dx=(x-downX)/card.width(), dy=(y-downY)/card.height();
+            if(resizingShape) {
+                sh.width=Math.max(.035f,Math.min(1f-originalX,originalW+dx));
+                sh.height=Math.max(.035f,Math.min(1f-originalY,originalH+dy));
+            } else {
+                sh.x=Math.max(0,Math.min(1f-sh.width,originalX+dx));
+                sh.y=Math.max(0,Math.min(1f-sh.height,originalY+dy));
+            }
+            invalidate(); return true;
+        }
+        if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+            boolean changed=movingShape||resizingShape;
+            movingShape=false; resizingShape=false;
+            if(changed && shapeChangedListener!=null) shapeChangedListener.onShapeChanged();
+            invalidate(); return true;
         }
         return true;
     }
