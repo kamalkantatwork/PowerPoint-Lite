@@ -71,6 +71,8 @@ public class MainActivity extends Activity {
 
         HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
         tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(5,4,5,4);
+        toolButton("◀ Previous",this::previousSlide);
+        toolButton("Next ▶",this::nextSlide);
         toolButton("Pointer",()->canvas.setTool(SlideView.Tool.LASER));
         toolButton("Pen",()->canvas.setTool(SlideView.Tool.PEN));
         toolButton("Highlight",()->canvas.setTool(SlideView.Tool.HIGHLIGHTER));
@@ -297,6 +299,14 @@ public class MainActivity extends Activity {
         } catch(Exception e) {
             toast("PPTX export failed: "+e.getMessage());
         }
+    }
+
+
+    private void previousSlide() {
+        if(current>0) { current--; refresh(); }
+    }
+    private void nextSlide() {
+        if(current<slides.size()-1) { current++; refresh(); }
     }
 
     private void chooseTimer() {
