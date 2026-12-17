@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -17,6 +20,7 @@ import java.util.*;
 
 public class MainActivity extends Activity {
     private static final int PICK_PPTX=42;
+    private static final int CREATE_PDF=43;
     private final List<Slide> slides=new ArrayList<>();
     private LinearLayout root,top,left,thumbs,actions,tools;
     private TextView brand,status;
@@ -42,6 +46,7 @@ public class MainActivity extends Activity {
         top.addView(brand,new LinearLayout.LayoutParams(0,54,1));
         topButton("＋ New",this::newDeck); topButton("▣ Open",this::openSaved);
         topButton("Save",this::saveDeck); topButton("Import",this::openPptx);
+        topButton("Export PDF",this::createPdf);
         themeButton=button("☾"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
         presentButton=button("▶ Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
@@ -203,11 +208,72 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req,int res,Intent data) {
         super.onActivityResult(req,res,data);
+        if(req==CREATE_PDF&&res==RESULT_OK&&data!=null&&data.getData()!=null) {
+            writePdf(data.getData());
+            return;
+        }
         if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
             List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
             toast("Imported "+slides.size()+" slides (text preview only).");
         }catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open PPTX").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
     }
+
+    private void createPdf() {
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/pdf");
+        intent.putExtra(Intent.EXTRA_TITLE,"PowerPoint-Lite-Presentation.pdf");
+        startActivityForResult(intent,CREATE_PDF);
+    }
+    private void writePdf(Uri destination) {
+        PdfDocument pdf=new PdfDocument();
+        try {
+            Paint titlePaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            titlePaint.setColor(Color.rgb(25,38,65)); titlePaint.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD)); titlePaint.setTextSize(42);
+            Paint bodyPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            bodyPaint.setColor(Color.rgb(55,65,81)); bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL)); bodyPaint.setTextSize(25);
+            Paint footerPaint=new Paint(Paint.ANTI_ALIAS_FLAG); footerPaint.setColor(Color.GRAY); footerPaint.setTextSize(16);
+            Paint accent=new Paint(Paint.ANTI_ALIAS_FLAG); accent.setColor(Color.rgb(49,87,213));
+            for(int i=0;i<slides.size();i++) {
+                PdfDocument.Page page=pdf.startPage(new PdfDocument.PageInfo.Builder(1280,720,i+1).create());
+                android.graphics.Canvas pageCanvas=page.getCanvas();
+                pageCanvas.drawColor(Color.WHITE);
+                pageCanvas.drawRect(0,0,1280,14,accent);
+                Slide slide=slides.get(i);
+                String heading=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
+                drawPdfWrapped(pageCanvas,heading,82,125,1110,titlePaint,58);
+                float y=220;
+                for(String paragraph:slide.paragraphs) {
+                    y=drawPdfWrapped(pageCanvas,"•  "+paragraph,95,y,1080,bodyPaint,40)+24;
+                    if(y>620) break;
+                }
+                pageCanvas.drawText("PowerPoint Lite",82,680,footerPaint);
+                pageCanvas.drawText((i+1)+" / "+slides.size(),1120,680,footerPaint);
+                pdf.finishPage(page);
+            }
+            OutputStream out=getContentResolver().openOutputStream(destination);
+            if(out==null) throw new IOException("Unable to open the selected destination.");
+            pdf.writeTo(out); out.close();
+            toast("PDF exported successfully.");
+        } catch(Exception e) {
+            toast("PDF export failed: "+e.getMessage());
+        } finally {
+            pdf.close();
+        }
+    }
+    private float drawPdfWrapped(android.graphics.Canvas pageCanvas,String text,float x,float y,float width,Paint paint,float lineHeight) {
+        if(text==null) return y;
+        StringBuilder line=new StringBuilder();
+        for(String word:text.split("\\s+")) {
+            String candidate=line.length()==0?word:line+" "+word;
+            if(paint.measureText(candidate)>width&&line.length()>0) {
+                pageCanvas.drawText(line.toString(),x,y,paint); y+=lineHeight; line.setLength(0); line.append(word);
+            } else { if(line.length()>0) line.append(' '); line.append(word); }
+        }
+        if(line.length()>0) { pageCanvas.drawText(line.toString(),x,y,paint); y+=lineHeight; }
+        return y;
+    }
+
     private void chooseTimer() {
         String[] choices={"1 minute","3 minutes","5 minutes","10 minutes"};int[] secs={60,180,300,600};
         new AlertDialog.Builder(this).setTitle("Classroom countdown").setItems(choices,(d,n)->{canvas.setTimerSeconds(secs[n]);toast("Timer started.");}).show();
