@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
@@ -290,6 +292,17 @@ public class MainActivity extends Activity {
                 for(String paragraph:slide.paragraphs) {
                     y=drawPdfWrapped(pageCanvas,"•  "+paragraph,95,y,1080,bodyPaint,40)+24;
                     if(y>620) break;
+                }
+                if(slide.imagePath!=null && !slide.imagePath.isEmpty() && y<600) {
+                    Bitmap image=BitmapFactory.decodeFile(slide.imagePath);
+                    if(image!=null) {
+                        float scale=Math.min(760f/image.getWidth(),Math.min(250f/image.getHeight(),(610f-y)/image.getHeight()));
+                        if(scale>0) {
+                            float imageW=image.getWidth()*scale, imageH=image.getHeight()*scale;
+                            pageCanvas.drawBitmap(image,null,new android.graphics.RectF((1280-imageW)/2,y,(1280+imageW)/2,y+imageH),null);
+                        }
+                        image.recycle();
+                    }
                 }
                 pageCanvas.drawText("PowerPoint Lite",82,680,footerPaint);
                 pageCanvas.drawText((i+1)+" / "+slides.size(),1120,680,footerPaint);
