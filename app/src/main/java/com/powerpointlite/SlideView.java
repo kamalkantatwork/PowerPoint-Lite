@@ -26,8 +26,10 @@ public class SlideView extends View {
     private long timerEnd = 0;
     private String timerText = "";
     private boolean reveal = false;
+    private boolean darkMode = false;
 
     public SlideView(Context context) { super(context); setLayerType(View.LAYER_TYPE_SOFTWARE, null); }
+    public void setDarkMode(boolean enabled) { darkMode = enabled; invalidate(); }
 
     public void setSlide(Slide s, int number, int count) {
         slide = s; slideNumber = number; slideCount = count;
@@ -45,30 +47,30 @@ public class SlideView extends View {
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         float w=getWidth(), h=getHeight();
-        c.drawColor(Color.rgb(242,245,250));
+        c.drawColor(darkMode?Color.rgb(17,24,39):Color.rgb(242,245,250));
         RectF card = new RectF(w*.035f,h*.045f,w*.965f,h*.955f);
-        p.setColor(Color.WHITE); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
+        p.setColor(darkMode?Color.rgb(31,41,55):Color.WHITE); p.setStyle(Paint.Style.FILL); c.drawRoundRect(card,22,22,p);
         if (tool == Tool.BLACKBOARD) { c.drawColor(Color.rgb(22,48,39)); drawBoardLabel(c,w,h,"Blackboard"); return; }
         if (tool == Tool.WHITEBOARD) { c.drawColor(Color.WHITE); drawBoardLabel(c,w,h,"Whiteboard"); drawInk(c); return; }
 
         float left=w*.09f, top=h*.15f, maxW=w*.82f;
-        p.setColor(Color.rgb(25,38,65)); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
+        p.setColor(darkMode?Color.rgb(241,245,249):Color.rgb(25,38,65)); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
         p.setTextSize(Math.max(22,h*.075f)); p.setStyle(Paint.Style.FILL);
         drawWrapped(c, slide.title == null ? "Untitled slide" : slide.title, left, top, maxW, p);
         float y=top+Math.max(38,h*.11f);
         p.setTypeface(android.graphics.Typeface.create("sans-serif",0));
-        p.setTextSize(Math.max(16,h*.042f)); p.setColor(Color.rgb(55,65,81));
+        p.setTextSize(Math.max(16,h*.042f)); p.setColor(darkMode?Color.rgb(203,213,225):Color.rgb(55,65,81));
         if (!reveal) {
             for (String line : slide.paragraphs) {
                 y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
                 if (y>h*.78f) break;
             }
         } else {
-            p.setColor(Color.rgb(49,87,213)); p.setTextSize(Math.max(18,h*.05f));
+            p.setColor(Color.rgb(96,165,250)); p.setTextSize(Math.max(18,h*.05f));
             c.drawText("Content hidden — tap Reveal to show",left,y,p);
         }
         drawInk(c);
-        p.setColor(Color.GRAY); p.setTextSize(Math.max(11,h*.025f));
+        p.setColor(darkMode?Color.LTGRAY:Color.GRAY); p.setTextSize(Math.max(11,h*.025f));
         c.drawText(slideNumber+" / "+slideCount,w*.88f,h*.91f,p);
 
         if (tool==Tool.SPOTLIGHT && pointerVisible) {
@@ -88,7 +90,7 @@ public class SlideView extends View {
         if (timerEnd>0) {
             long remain=Math.max(0,(timerEnd-System.currentTimeMillis())/1000);
             timerText=String.format(java.util.Locale.US,"%02d:%02d",remain/60,remain%60);
-            p.setColor(Color.rgb(20,30,50)); p.setTextSize(Math.max(16,h*.04f));
+            p.setColor(darkMode?Color.rgb(55,65,81):Color.rgb(20,30,50)); p.setTextSize(Math.max(16,h*.04f));
             c.drawRoundRect(new RectF(w*.78f,h*.06f,w*.94f,h*.13f),12,12,p);
             p.setColor(Color.WHITE); c.drawText(timerText,w*.81f,h*.11f,p);
             if (remain>0) postInvalidateDelayed(500);
