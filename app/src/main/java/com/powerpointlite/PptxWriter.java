@@ -102,7 +102,7 @@ public final class PptxWriter {
         String title=slide.title==null||slide.title.trim().isEmpty()?"Untitled slide":slide.title;
         int titleX=slide.layoutMode==2?3000000:914400;
         int titleY=slide.layoutMode==2?2600000:685800;
-        shapes.append(shape(2,"Title",titleX,titleY,slide.layoutMode==2?6096000:10363200,1200000,title,3600,true,slide.titleColor,slide.layoutMode==2));
+        shapes.append(shape(2,"Title",titleX,titleY,slide.layoutMode==2?6096000:10363200,1200000,title,3600*slide.titleScale/100,true,slide.titleColor,slide.layoutMode==2));
         StringBuilder body=new StringBuilder();
         if(slide.layoutMode!=1 && slide.paragraphs!=null) for(String line:slide.paragraphs) body.append("<a:p><a:pPr "+(slide.layoutMode==2?"algn=\"ctr\"":"marL=\"342900\" indent=\"-228600\"")+" >"+(slide.layoutMode==2?"":"<a:buChar char=\"•\"/>")+"</a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"2200\"><a:solidFill><a:srgbClr val=\""+String.format(java.util.Locale.US,"%06X",slide.bodyColor & 0xFFFFFF)+"\"/></a:solidFill></a:rPr><a:t xml:space=\"preserve\">").append(escape(line)).append("</a:t></a:r><a:endParaRPr lang=\"en-US\"/></a:p>");
         if(body.length()==0) body.append("<a:p><a:endParaRPr lang=\"en-US\"/></a:p>");
