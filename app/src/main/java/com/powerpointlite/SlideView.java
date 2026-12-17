@@ -79,12 +79,12 @@ public class SlideView extends View {
         p.setColor(slide.titleColor); p.setTypeface(android.graphics.Typeface.create("sans-serif-medium",0));
         boolean centered=slide.layoutMode==2;
         if(centered) { p.setTextAlign(Paint.Align.CENTER); left=w*.5f; top=h*.38f; }
-        p.setTextSize(Math.max(22,h*.075f)); p.setStyle(Paint.Style.FILL);
+        p.setTextSize(Math.max(22,h*.075f)*slide.titleScale/100f); p.setTypeface(android.graphics.Typeface.create("sans-serif",slide.titleBold?android.graphics.Typeface.BOLD:android.graphics.Typeface.NORMAL)); p.setStyle(Paint.Style.FILL);
         drawWrapped(c, slide.title == null ? "Untitled slide" : slide.title, left, top, maxW, p);
         float y=top+Math.max(38,h*.11f);
         if(centered) { p.setTextAlign(Paint.Align.CENTER); y+=h*.04f; }
         p.setTypeface(android.graphics.Typeface.create("sans-serif",0));
-        p.setTextSize(Math.max(16,h*.042f)); p.setColor(slide.bodyColor);
+        p.setTextSize(Math.max(16,h*.042f)*slide.bodyScale/100f); p.setTypeface(android.graphics.Typeface.create("sans-serif", (slide.bodyBold?android.graphics.Typeface.BOLD:0) | (slide.bodyItalic?android.graphics.Typeface.ITALIC:0))); p.setColor(slide.bodyColor);
         if (!reveal && slide.layoutMode!=1) {
             for (String line : slide.paragraphs) {
                 y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
