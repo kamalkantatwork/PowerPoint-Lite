@@ -43,7 +43,9 @@ public final class PptxTextReader {
                     if (!entry.isDirectory() &&
                         (name.equals("ppt/presentation.xml") ||
                          name.equals("ppt/_rels/presentation.xml.rels") ||
-                         name.matches("ppt/slides/slide[0-9]+\\.xml"))) {
+                         name.matches("ppt/slides/slide[0-9]+\\.xml") ||
+                         name.matches("ppt/slides/_rels/slide[0-9]+\\.xml\\.rels") ||
+                         name.startsWith("ppt/media/"))) {
                         ByteArrayOutputStream out = new ByteArrayOutputStream();
                         int count;
                         while ((count = zip.read(buffer)) != -1) out.write(buffer, 0, count);
@@ -72,7 +74,11 @@ public final class PptxTextReader {
         int number = 1;
         for (String path : orderedPaths) {
             byte[] xml = parts.get(path);
-            if (xml != null) slides.add(parseSlide(xml, number++));
+            if (xml != null) {
+                Slide slide=parseSlide(xml,number);
+                attachFirstImage(context,parts,path,slide,number);
+                slides.add(slide); number++;
+            }
         }
         if (slides.isEmpty()) {
             throw new IllegalArgumentException("No readable PowerPoint slides were found.");
@@ -119,6 +125,69 @@ public final class PptxTextReader {
             result.clear();
         }
         return result;
+    }
+
+
+    // Imports the first picture on each slide; the current slide model supports one image.
+    private static void attachFirstImage(Context context,Map<String,byte[]> parts,String slidePath,Slide slide,int number) {
+        String relPath=slidePath.substring(0,slidePath.lastIndexOf('/')+1)+"_rels/"+slidePath.substring(slidePath.lastIndexOf('/')+1)+".rels";
+        byte[] relBytes=parts.get(relPath), slideBytes=parts.get(slidePath);
+        if(relBytes==null || slideBytes==null) return;
+        try {
+            Map<String,String> targets=new HashMap<>();
+            XmlPullParser relParser=Xml.newPullParser(); relParser.setInput(new ByteArrayInputStream(relBytes),"UTF-8");
+            int event;
+            while((event=relParser.next())!=XmlPullParser.END_DOCUMENT) {
+                if(event==XmlPullParser.START_TAG && "Relationship".equals(relParser.getName())) {
+                    String id=relParser.getAttributeValue(null,"Id"), target=relParser.getAttributeValue(null,"Target"), type=relParser.getAttributeValue(null,"Type");
+                    if(id!=null && target!=null && type!=null && type.endsWith("/image")) targets.put(id,normalizePartTarget("ppt/slides",target));
+                }
+            }
+            String imageRel=null; long x=0,y=0,cx=0,cy=0; boolean inPic=false;
+            XmlPullParser parser=Xml.newPullParser(); parser.setInput(new ByteArrayInputStream(slideBytes),"UTF-8");
+            while((event=parser.next())!=XmlPullParser.END_DOCUMENT) {
+                if(event==XmlPullParser.START_TAG && "pic".equals(parser.getName())) inPic=true;
+                else if(inPic && event==XmlPullParser.START_TAG && "blip".equals(parser.getName())) {
+                    imageRel=parser.getAttributeValue(REL_NS,"embed");
+                    if(imageRel==null) imageRel=parser.getAttributeValue(null,"r:embed");
+                } else if(inPic && event==XmlPullParser.START_TAG && "off".equals(parser.getName())) {
+                    x=parseLong(parser.getAttributeValue(null,"x"),0); y=parseLong(parser.getAttributeValue(null,"y"),0);
+                } else if(inPic && event==XmlPullParser.START_TAG && "ext".equals(parser.getName())) {
+                    cx=parseLong(parser.getAttributeValue(null,"cx"),0); cy=parseLong(parser.getAttributeValue(null,"cy"),0);
+                } else if(inPic && event==XmlPullParser.END_TAG && "pic".equals(parser.getName())) break;
+            }
+            String mediaPath=targets.get(imageRel); byte[] image=mediaPath==null?null:parts.get(mediaPath);
+            if(image==null || image.length==0) return;
+            String extension=mediaPath.substring(mediaPath.lastIndexOf('.')+1).replaceAll("[^A-Za-z0-9]","");
+            if(extension.isEmpty()) extension="img";
+            java.io.File folder=new java.io.File(context.getFilesDir(),"pptx_import_images");
+            if(!folder.exists() && !folder.mkdirs()) return;
+            java.io.File output=new java.io.File(folder,"slide_"+number+"_"+System.currentTimeMillis()+"."+extension);
+            try(java.io.FileOutputStream stream=new java.io.FileOutputStream(output)) { stream.write(image); }
+            slide.imagePath=output.getAbsolutePath();
+            if(cx>0 && cy>0) {
+                slide.imageX=Math.max(0f,Math.min(.94f,(float)x/12192000f));
+                slide.imageY=Math.max(0f,Math.min(.94f,(float)y/6858000f));
+                slide.imageWidth=Math.max(.06f,Math.min(1f-slide.imageX,(float)cx/12192000f));
+                slide.imageHeight=Math.max(.06f,Math.min(1f-slide.imageY,(float)cy/6858000f));
+            }
+        } catch(Exception ignored) { }
+    }
+    private static String normalizePartTarget(String base,String target) {
+        String value=target.split("\\\\",-1).length>1?target.replace('\\\\','/'):target;
+        java.util.List<String> segments=new java.util.ArrayList<>();
+        if(!value.startsWith("/")) for(String part:base.split("/")) if(!part.isEmpty()) segments.add(part);
+        for(String part:value.split("/")) {
+            if(part.isEmpty() || ".".equals(part)) continue;
+            if("..".equals(part)) { if(!segments.isEmpty()) segments.remove(segments.size()-1); }
+            else segments.add(part);
+        }
+        StringBuilder out=new StringBuilder();
+        for(String part:segments) { if(out.length()>0) out.append('/'); out.append(part); }
+        return out.toString();
+    }
+    private static long parseLong(String value,long fallback) {
+        try { return Long.parseLong(value); } catch(Exception ignored) { return fallback; }
     }
 
     private static String normalizeSlideTarget(String target) {
