@@ -116,11 +116,12 @@ public final class PptxWriter {
     private static String vectorShape(int id,SlideShape s) {
         int x=(int)(s.x*12192000), y=(int)(s.y*6858000);
         int cx=(int)(s.width*12192000), cy=(int)(s.height*6858000);
+        String q="\\\"";
         String geom="rectangle".equals(s.type)?"rect":"circle".equals(s.type)?"ellipse":"line".equals(s.type)?"line":"rightArrow";
         String color=String.format(java.util.Locale.US,"%06X",s.color & 0xFFFFFF);
-        String fill=("line".equals(s.type)||"arrow".equals(s.type))?"<a:noFill/>":"<a:solidFill><a:srgbClr val=\\""+color+"\\"/></a:solidFill>";
-        String line="<a:ln w=\\"19050\\"><a:solidFill><a:srgbClr val=\\""+color+"\\"/></a:solidFill></a:ln>";
-        return "<p:sp><p:nvSpPr><p:cNvPr id=\\""+id+"\\" name=\\""+s.type+"\\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\\""+x+"\\" y=\\""+y+"\\"/><a:ext cx=\\""+cx+"\\" cy=\\""+cy+"\\"/></a:xfrm><a:prstGeom prst=\\""+geom+"\\"><a:avLst/></a:prstGeom>"+fill+line+"</p:spPr></p:sp>";
+        String fill=("line".equals(s.type)||"arrow".equals(s.type))?"<a:noFill/>":"<a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill>";
+        String line="<a:ln w="+q+"19050"+q+"><a:solidFill><a:srgbClr val="+q+color+q+"/></a:solidFill></a:ln>";
+        return "<p:sp><p:nvSpPr><p:cNvPr id="+q+id+q+" name="+q+s.type+q+"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="+q+x+q+" y="+q+y+q+"/><a:ext cx="+q+cx+q+" cy="+q+cy+q+"/></a:xfrm><a:prstGeom prst="+q+geom+q+"><a:avLst/></a:prstGeom>"+fill+line+"</p:spPr></p:sp>";
     }
 
     private static String shape(int id,String name,int x,int y,int cx,int cy,String text,int size,boolean bold,int color,boolean centered) {
