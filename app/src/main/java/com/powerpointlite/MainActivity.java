@@ -21,6 +21,7 @@ import java.util.*;
 public class MainActivity extends Activity {
     private static final int PICK_PPTX=42;
     private static final int CREATE_PDF=43;
+    private static final int CREATE_PPTX=44;
     private final List<Slide> slides=new ArrayList<>();
     private LinearLayout root,top,left,thumbs,actions,tools;
     private TextView brand,status;
@@ -46,7 +47,7 @@ public class MainActivity extends Activity {
         top.addView(brand,new LinearLayout.LayoutParams(0,54,1));
         topButton("＋ New",this::newDeck); topButton("▣ Open",this::openSaved);
         topButton("Save",this::saveDeck); topButton("Import",this::openPptx);
-        topButton("Export PDF",this::createPdf);
+        topButton("Export PDF",this::createPdf); topButton("Export PPTX",this::createPptx);
         themeButton=button("☾"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
         presentButton=button("▶ Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
@@ -212,6 +213,10 @@ public class MainActivity extends Activity {
             writePdf(data.getData());
             return;
         }
+        if(req==CREATE_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null) {
+            writePptx(data.getData());
+            return;
+        }
         if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
             List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
             toast("Imported "+slides.size()+" slides (text preview only).");
@@ -272,6 +277,26 @@ public class MainActivity extends Activity {
         }
         if(line.length()>0) { pageCanvas.drawText(line.toString(),x,y,paint); y+=lineHeight; }
         return y;
+    }
+
+
+    private void createPptx() {
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/vnd.openxmlformats-officedocument.presentationml.presentation");
+        intent.putExtra(Intent.EXTRA_TITLE,"PowerPoint-Lite-Presentation.pptx");
+        startActivityForResult(intent,CREATE_PPTX);
+    }
+    private void writePptx(Uri destination) {
+        try {
+            OutputStream out=getContentResolver().openOutputStream(destination);
+            if(out==null) throw new IOException("Unable to open the selected destination.");
+            PptxWriter.write(out,slides);
+            out.close();
+            toast("Editable PPTX exported. Text and slide order are included.");
+        } catch(Exception e) {
+            toast("PPTX export failed: "+e.getMessage());
+        }
     }
 
     private void chooseTimer() {
