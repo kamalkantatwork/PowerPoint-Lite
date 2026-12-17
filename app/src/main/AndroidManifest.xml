@@ -2,6 +2,8 @@
     <application
         android:allowBackup="false"
         android:label="PowerPoint Lite"
+        android:icon="@drawable/ic_launcher"
+        android:roundIcon="@drawable/ic_launcher"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
         <activity
