@@ -77,7 +77,7 @@ public class SlideView extends View {
                 y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
                 if (y>h*.78f) break;
             }
-        } else {
+        } else if(reveal) {
             p.setColor(Color.rgb(96,165,250)); p.setTextSize(Math.max(18,h*.05f));
             c.drawText("Content hidden — tap Reveal to show",left,y,p);
         }
