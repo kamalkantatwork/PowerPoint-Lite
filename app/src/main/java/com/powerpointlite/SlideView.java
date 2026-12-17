@@ -88,7 +88,17 @@ public class SlideView extends View {
         left=slide.bodyAlignment==1?w*.5f:slide.bodyAlignment==2?w*.91f:w*.09f;
         p.setTypeface(android.graphics.Typeface.create("sans-serif",0));
         p.setTextSize(Math.max(16,h*.042f)*slide.bodyScale/100f); p.setTypeface(android.graphics.Typeface.create("sans-serif", (slide.bodyBold?android.graphics.Typeface.BOLD:0) | (slide.bodyItalic?android.graphics.Typeface.ITALIC:0))); p.setColor(slide.bodyColor);
-        if (!reveal && slide.layoutMode!=1) {
+        if (!reveal && slide.layoutMode==3) {
+            int split=(slide.paragraphs.size()+1)/2; float leftY=y,rightY=y,columnW=w*.36f;
+            for(int i=0;i<slide.paragraphs.size();i++) {
+                boolean right=i>=split; float columnLeft=right?w*.53f:w*.09f;
+                p.setTextAlign(slide.bodyAlignment==1?Paint.Align.CENTER:slide.bodyAlignment==2?Paint.Align.RIGHT:Paint.Align.LEFT);
+                float anchor=slide.bodyAlignment==1?columnLeft+columnW/2:slide.bodyAlignment==2?columnLeft+columnW:columnLeft;
+                if(right) rightY=drawWrapped(c,"•  "+slide.paragraphs.get(i),anchor,rightY,columnW,p)+Math.max(10,h*.025f);
+                else leftY=drawWrapped(c,"•  "+slide.paragraphs.get(i),anchor,leftY,columnW,p)+Math.max(10,h*.025f);
+            }
+            y=Math.max(leftY,rightY);
+        } else if (!reveal && slide.layoutMode!=1) {
             for (String line : slide.paragraphs) {
                 y=drawWrapped(c, "•  "+line, left, y, maxW, p)+Math.max(12,h*.035f);
                 if (y>h*.78f) break;

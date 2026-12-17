@@ -297,7 +297,18 @@ public class MainActivity extends Activity {
                 drawPdfWrapped(pageCanvas,heading,titleX,slide.layoutMode==2?300:125,1110,titlePaint,58);
                 titlePaint.setTextAlign(Paint.Align.LEFT);
                 float y=slide.layoutMode==2?390:220;
-                if(slide.layoutMode!=1) for(String paragraph:slide.paragraphs) {
+                if(slide.layoutMode==3) {
+                    int split=(slide.paragraphs.size()+1)/2;
+                    float leftY=y,rightY=y;
+                    for(int n=0;n<slide.paragraphs.size();n++) {
+                        boolean right=n>=split; float left=right?665:95, width=520;
+                        bodyPaint.setTextAlign(paintAlign(slide.bodyAlignment));
+                        float x=alignmentX(slide.bodyAlignment,left,left+width);
+                        if(right) rightY=drawPdfWrapped(pageCanvas,slide.paragraphs.get(n),x,rightY,width,bodyPaint,40)+18;
+                        else leftY=drawPdfWrapped(pageCanvas,slide.paragraphs.get(n),x,leftY,width,bodyPaint,40)+18;
+                    }
+                    y=Math.max(leftY,rightY); bodyPaint.setTextAlign(Paint.Align.LEFT);
+                } else if(slide.layoutMode!=1) for(String paragraph:slide.paragraphs) {
                     bodyPaint.setTextAlign(paintAlign(slide.bodyAlignment));
                     float bodyX=alignmentX(slide.bodyAlignment,95,1185);
                     y=drawPdfWrapped(pageCanvas,paragraph,bodyX,y,1080,bodyPaint,40)+24;
@@ -401,10 +412,11 @@ public class MainActivity extends Activity {
     }
 
     private void chooseLayout() {
-        String[] layouts={"Title and content","Title only","Centered title and content"};
+        String[] layouts={"Title and content","Title only","Centered title and content","Two columns"};
         new AlertDialog.Builder(this).setTitle("Slide layout").setItems(layouts,(d,n)->{
             Slide s=slides.get(current); s.layoutMode=n;
             if(n==2) { s.titleAlignment=1; s.bodyAlignment=1; }
+            if(n==3) { s.titleAlignment=0; s.bodyAlignment=0; }
             refresh(); autoSave(); toast("Slide layout updated.");
         }).show();
     }
