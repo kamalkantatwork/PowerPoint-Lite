@@ -3,148 +3,201 @@ package com.powerpointlite;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.Toast;
-
-import java.util.ArrayList;
-import java.util.List;
+import android.widget.*;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private static final int PICK_PPTX = 42;
-    private final List<Slide> slides = new ArrayList<>();
-    private SlideView slideView;
-    private TextView status;
-    private LinearLayout root, top, tools;
-    private TextView brand;
-    private Button themeButton;
-    private boolean darkMode;
-    private int current = 0;
+    private static final int PICK_PPTX=42;
+    private final List<Slide> slides=new ArrayList<>();
+    private LinearLayout root,top,left,thumbs,actions,tools;
+    private TextView brand,status;
+    private Button themeButton,presentButton;
+    private SlideView canvas;
+    private boolean darkMode,presenting;
+    private int current=0;
+    private String currentFile=null;
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
-            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
-        SharedPreferences prefs = getSharedPreferences("powerpoint_lite_settings", MODE_PRIVATE);
-        darkMode = prefs.getBoolean("dark_mode", false);
+    @Override public void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        darkMode=getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).getBoolean("dark_mode",false);
         slides.addAll(demoSlides());
-        buildUi();
-        applyTheme();
-        showSlide();
+        String last=getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).getString("last_file",null);
+        if(last!=null && new File(getFilesDir(),last).exists()) loadFile(last,false);
+        buildUi(); applyTheme(); refresh();
     }
-
     private void buildUi() {
-        root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
-        top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(12,6,12,6);
-        brand=new TextView(this);brand.setText("  PowerPoint Lite");brand.setTextSize(19);brand.setTypeface(null,1);
-        top.addView(brand,new LinearLayout.LayoutParams(0,54,1));
-        themeButton=button("Dark Mode");themeButton.setOnClickListener(v->toggleTheme());top.addView(themeButton);
-        Button open=button("Open PPTX");open.setOnClickListener(v->openPptx());top.addView(open);
-        Button prev=button("‹");prev.setOnClickListener(v->{if(current>0){current--;showSlide();}});top.addView(prev);
-        Button next=button("›");next.setOnClickListener(v->{if(current<slides.size()-1){current++;showSlide();}});top.addView(next);
+        root=new LinearLayout(this); root.setOrientation(1);
+        top=new LinearLayout(this); top.setGravity(Gravity.CENTER_VERTICAL); top.setPadding(4,2,4,2);
+        brand=new TextView(this); brand.setText(" PowerPoint Lite"); brand.setTextSize(18); brand.setTypeface(null,1);
+        top.addView(brand,new LinearLayout.LayoutParams(0,50,1));
+        topButton("New",this::newDeck); topButton("Open",this::openSaved); topButton("Save",this::saveDeck); topButton("PPTX",this::openPptx);
+        themeButton=button("Dark"); themeButton.setOnClickListener(v->toggleTheme()); top.addView(themeButton);
+        presentButton=button("Present"); presentButton.setOnClickListener(v->setPresenting(!presenting)); top.addView(presentButton);
         root.addView(top);
-
-        slideView=new SlideView(this);root.addView(slideView,new LinearLayout.LayoutParams(-1,0,1));
-
-        HorizontalScrollView toolsScroll=new HorizontalScrollView(this);toolsScroll.setHorizontalScrollBarEnabled(false);
-        tools=new LinearLayout(this);tools.setPadding(8,7,8,7);tools.setGravity(Gravity.CENTER_VERTICAL);
-        addTool(tools,"Pointer",SlideView.Tool.LASER);addTool(tools,"Pen",SlideView.Tool.PEN);
-        addTool(tools,"Highlight",SlideView.Tool.HIGHLIGHTER);addTool(tools,"Spotlight",SlideView.Tool.SPOTLIGHT);
-        addTool(tools,"Magnify",SlideView.Tool.MAGNIFIER);addTool(tools,"Blackboard",SlideView.Tool.BLACKBOARD);
-        addTool(tools,"Whiteboard",SlideView.Tool.WHITEBOARD);
-        Button reveal=button("Reveal");reveal.setOnClickListener(v->slideView.toggleReveal());tools.addView(reveal);
-        Button clear=button("Clear ink");clear.setOnClickListener(v->slideView.clearInk());tools.addView(clear);
-        Button timer=button("Timer");timer.setOnClickListener(v->chooseTimer());tools.addView(timer);
-        Button normal=button("Slide");normal.setOnClickListener(v->slideView.setTool(SlideView.Tool.NONE));tools.addView(normal);
-        toolsScroll.addView(tools);root.addView(toolsScroll);
-        status=new TextView(this);status.setPadding(14,4,14,8);status.setTextSize(12);root.addView(status);
+        LinearLayout work=new LinearLayout(this); work.setOrientation(0);
+        left=new LinearLayout(this); left.setOrientation(1); left.setPadding(5,5,5,5);
+        TextView label=new TextView(this); label.setText("Slides"); label.setTextSize(16); label.setTypeface(null,1); left.addView(label);
+        ScrollView scroll=new ScrollView(this); thumbs=new LinearLayout(this); thumbs.setOrientation(1); scroll.addView(thumbs);
+        left.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        work.addView(left,new LinearLayout.LayoutParams(0,-1,0.27f));
+        canvas=new SlideView(this); work.addView(canvas,new LinearLayout.LayoutParams(0,-1,0.73f));
+        root.addView(work,new LinearLayout.LayoutParams(-1,0,1));
+        actions=new LinearLayout(this); actions.setGravity(Gravity.CENTER_VERTICAL); actions.setPadding(3,1,3,1);
+        actionButton("Add slide",this::addSlide); actionButton("Edit slide",this::editSlide);
+        actionButton("Duplicate",this::duplicateSlide); actionButton("Delete",this::deleteSlide); root.addView(actions);
+        HorizontalScrollView hs=new HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false);
+        tools=new LinearLayout(this); tools.setGravity(Gravity.CENTER_VERTICAL); tools.setPadding(3,1,3,1);
+        toolButton("Pointer",()->canvas.setTool(SlideView.Tool.LASER));
+        toolButton("Pen",()->canvas.setTool(SlideView.Tool.PEN));
+        toolButton("Highlight",()->canvas.setTool(SlideView.Tool.HIGHLIGHTER));
+        toolButton("Spotlight",()->canvas.setTool(SlideView.Tool.SPOTLIGHT));
+        toolButton("Magnify",()->canvas.setTool(SlideView.Tool.MAGNIFIER));
+        toolButton("Blackboard",()->canvas.setTool(SlideView.Tool.BLACKBOARD));
+        toolButton("Whiteboard",()->canvas.setTool(SlideView.Tool.WHITEBOARD));
+        toolButton("Reveal",()->canvas.toggleReveal()); toolButton("Clear ink",()->canvas.clearInk());
+        toolButton("Timer",this::chooseTimer); toolButton("Normal",()->canvas.setTool(SlideView.Tool.NONE));
+        hs.addView(tools); root.addView(hs);
+        status=new TextView(this); status.setTextSize(11); status.setPadding(9,2,9,4); root.addView(status);
         setContentView(root);
     }
-
+    private Button button(String s) {
+        Button b=new Button(this); b.setText(s); b.setTextSize(11); b.setAllCaps(false); b.setTextColor(Color.WHITE);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3157D5));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,43); p.setMargins(2,1,2,1); b.setLayoutParams(p); return b;
+    }
+    private void topButton(String s,Runnable r) { Button b=button(s); b.setOnClickListener(v->r.run()); top.addView(b); }
+    private void actionButton(String s,Runnable r) { Button b=button(s); b.setOnClickListener(v->r.run()); actions.addView(b); }
+    private void toolButton(String s,Runnable r) { Button b=button(s); b.setOnClickListener(v->r.run()); tools.addView(b); }
+    private void refresh() {
+        if(slides.isEmpty()) slides.add(new Slide("Untitled slide"));
+        current=Math.max(0,Math.min(current,slides.size()-1)); thumbs.removeAllViews();
+        for(int i=0;i<slides.size();i++) {
+            final int n=i; String title=slides.get(i).title;
+            if(title==null||title.trim().isEmpty()) title="Untitled";
+            if(title.length()>20) title=title.substring(0,19)+"…";
+            Button t=button((i==current?"▶ ":"")+(i+1)+". "+title);
+            t.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
+            t.setBackgroundTintList(android.content.res.ColorStateList.valueOf(i==current?0xFF2346A8:(darkMode?0xFF374151:0xFF64748B)));
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,52); p.setMargins(1,3,1,3); thumbs.addView(t,p);
+            t.setOnClickListener(v->{current=n;refresh();});
+        }
+        canvas.setSlide(slides.get(current),current+1,slides.size());
+        status.setText("Slide "+(current+1)+" of "+slides.size()+(currentFile==null?" • Unsaved":" • "+currentFile));
+    }
+    private void addSlide() {
+        Slide s=new Slide("New slide"); s.paragraphs.add("Add your text here.");
+        slides.add(s); current=slides.size()-1; refresh(); editSlide();
+    }
+    private void editSlide() {
+        Slide s=slides.get(current); LinearLayout form=new LinearLayout(this); form.setOrientation(1); form.setPadding(16,4,16,2);
+        EditText title=new EditText(this); title.setSingleLine(true); title.setHint("Slide title"); title.setText(s.title); form.addView(title);
+        EditText body=new EditText(this); body.setMinLines(5); body.setGravity(Gravity.TOP); body.setHint("One bullet or paragraph per line");
+        StringBuilder initial=new StringBuilder(); for(String line:s.paragraphs){if(initial.length()>0)initial.append("\n");initial.append(line);} body.setText(initial.toString()); form.addView(body);
+        new AlertDialog.Builder(this).setTitle("Edit slide").setView(form).setNegativeButton("Cancel",null).setPositiveButton("Save",(d,w)->{
+            s.title=title.getText().toString().trim(); s.paragraphs.clear();
+            for(String line:body.getText().toString().split("\\n")) if(!line.trim().isEmpty()) s.paragraphs.add(line.trim());
+            refresh(); autoSave();
+        }).show();
+    }
+    private void duplicateSlide() {
+        Slide old=slides.get(current),copy=new Slide((old.title==null?"Slide":old.title)+" (copy)");
+        copy.paragraphs.addAll(old.paragraphs); slides.add(current+1,copy); current++; refresh(); autoSave();
+    }
+    private void deleteSlide() {
+        if(slides.size()==1){toast("At least one slide is required.");return;}
+        new AlertDialog.Builder(this).setTitle("Delete this slide?").setNegativeButton("Cancel",null)
+            .setPositiveButton("Delete",(d,w)->{slides.remove(current);current=Math.max(0,current-1);refresh();autoSave();}).show();
+    }
+    private void newDeck() {
+        new AlertDialog.Builder(this).setTitle("New presentation").setMessage("Start a blank presentation? Save current work first if needed.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Create",(d,w)->{
+                slides.clear();slides.add(new Slide("Untitled presentation"));current=0;currentFile=null;setPresenting(false);refresh();
+            }).show();
+    }
+    private String safeName(String s){return s==null?"":s.trim().replaceAll("[^A-Za-z0-9_-]","_");}
+    private boolean writeDeck(String name) {
+        try {
+            JSONArray arr=new JSONArray();
+            for(Slide s:slides){JSONObject o=new JSONObject();o.put("title",s.title);JSONArray p=new JSONArray();for(String line:s.paragraphs)p.put(line);o.put("paragraphs",p);arr.put(o);}
+            JSONObject deck=new JSONObject();deck.put("slides",arr);
+            FileOutputStream out=openFileOutput(name,MODE_PRIVATE);out.write(deck.toString().getBytes(StandardCharsets.UTF_8));out.close();return true;
+        } catch(Exception e){toast("Save failed: "+e.getMessage());return false;}
+    }
+    private void saveDeck() {
+        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Presentation name");
+        if(currentFile!=null)name.setText(currentFile.replace(".json",""));
+        new AlertDialog.Builder(this).setTitle("Save presentation").setView(name).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{
+                String n=safeName(name.getText().toString());if(n.isEmpty()){toast("Enter a name.");return;}
+                currentFile=n+".json";
+                if(writeDeck(currentFile)){getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putString("last_file",currentFile).apply();refresh();toast("Presentation saved.");}
+            }).show();
+    }
+    private void autoSave(){if(currentFile!=null)writeDeck(currentFile);}
+    private void openSaved() {
+        File[] files=getFilesDir().listFiles((dir,name)->name.endsWith(".json"));
+        if(files==null||files.length==0){toast("No saved presentations yet.");return;}
+        String[] names=new String[files.length];for(int i=0;i<files.length;i++)names[i]=files[i].getName().replace(".json","");
+        new AlertDialog.Builder(this).setTitle("Open presentation").setItems(names,(d,n)->{
+            if(loadFile(files[n].getName(),true)){currentFile=files[n].getName();setPresenting(false);refresh();}
+        }).setNegativeButton("Cancel",null).show();
+    }
+    private boolean loadFile(String name,boolean notify) {
+        try {
+            File f=new File(getFilesDir(),name);byte[] bytes=new byte[(int)f.length()];
+            FileInputStream in=openFileInput(name);int count=in.read(bytes);in.close();
+            JSONObject deck=new JSONObject(new String(bytes,0,count,StandardCharsets.UTF_8));JSONArray arr=deck.getJSONArray("slides");
+            List<Slide> loaded=new ArrayList<>();
+            for(int i=0;i<arr.length();i++){JSONObject o=arr.getJSONObject(i);Slide s=new Slide(o.optString("title","Untitled slide"));JSONArray p=o.optJSONArray("paragraphs");if(p!=null)for(int j=0;j<p.length();j++)s.paragraphs.add(p.optString(j));loaded.add(s);}
+            if(!loaded.isEmpty()){slides.clear();slides.addAll(loaded);current=0;currentFile=name;}
+            if(notify)toast("Presentation opened.");return true;
+        }catch(Exception e){if(notify)toast("Could not open presentation.");return false;}
+    }
+    private void setPresenting(boolean value) {
+        presenting=value;left.setVisibility(value?View.GONE:View.VISIBLE);actions.setVisibility(value?View.GONE:View.VISIBLE);
+        presentButton.setText(value?"Exit show":"Present");
+    }
     private void toggleTheme() {
-        darkMode=!darkMode;
-        getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putBoolean("dark_mode",darkMode).apply();
-        applyTheme();
-        toast(darkMode?"Dark Mode enabled":"Light Mode enabled");
+        darkMode=!darkMode;getSharedPreferences("powerpoint_lite_settings",MODE_PRIVATE).edit().putBoolean("dark_mode",darkMode).apply();
+        applyTheme();refresh();toast(darkMode?"Dark Mode on":"Light Mode on");
     }
     private void applyTheme() {
-        int background=darkMode?Color.rgb(17,24,39):Color.rgb(238,242,248);
-        int bar=darkMode?Color.rgb(24,34,52):Color.rgb(16,24,40);
-        root.setBackgroundColor(background);
-        top.setBackgroundColor(bar);
-        tools.setBackgroundColor(bar);
-        brand.setTextColor(Color.WHITE);
-        status.setTextColor(darkMode?0xFFD1D5DB:0xFF475569);
-        themeButton.setText(darkMode?"Light Mode":"Dark Mode");
-        slideView.setDarkMode(darkMode);
-    }
-
-    private void addTool(LinearLayout row,String label,SlideView.Tool tool) {
-        Button b=button(label);b.setOnClickListener(v->{slideView.setTool(tool);toast(label+" enabled");});row.addView(b);
-    }
-    private Button button(String text) {
-        Button b=new Button(this);b.setText(text);b.setTextSize(12);b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF3157D5));
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,48);lp.setMargins(4,0,4,0);b.setLayoutParams(lp);return b;
-    }
-    private void showSlide() {
-        if(slides.isEmpty())return;
-        slideView.setSlide(slides.get(current),current+1,slides.size());
-        status.setText("Slide "+(current+1)+" of "+slides.size()+"   •   Offline teaching tools ready");
+        root.setBackgroundColor(darkMode?0xFF111827:0xFFEEF2F8);top.setBackgroundColor(darkMode?0xFF182234:0xFF101828);
+        left.setBackgroundColor(darkMode?0xFF1F2937:0xFFE2E8F0);actions.setBackgroundColor(darkMode?0xFF182234:0xFF101828);
+        tools.setBackgroundColor(darkMode?0xFF182234:0xFF101828);brand.setTextColor(Color.WHITE);
+        status.setTextColor(darkMode?0xFFD1D5DB:0xFF475569);themeButton.setText(darkMode?"Light":"Dark");canvas.setDarkMode(darkMode);
     }
     private void openPptx() {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("application/vnd.openxmlformats-officedocument.presentationml.presentation");
-        startActivityForResult(i,PICK_PPTX);
+        i.setType("application/vnd.openxmlformats-officedocument.presentationml.presentation");startActivityForResult(i,PICK_PPTX);
     }
-    @Override protected void onActivityResult(int request,int result,Intent data) {
-        super.onActivityResult(request,result,data);
-        if(request==PICK_PPTX&&result==RESULT_OK&&data!=null&&data.getData()!=null) {
-            Uri uri=data.getData();
-            try {
-                List<Slide> imported=PptxTextReader.read(this,uri);
-                slides.clear();slides.addAll(imported);current=0;showSlide();
-                toast("Imported "+slides.size()+" slides (text preview in Stage 1).");
-            } catch(Exception ex) {
-                new AlertDialog.Builder(this).setTitle("Could not open presentation")
-                    .setMessage(ex.getMessage()==null?"Unsupported or damaged PPTX file.":ex.getMessage())
-                    .setPositiveButton("OK",null).show();
-            }
-        }
+    @Override protected void onActivityResult(int req,int res,Intent data) {
+        super.onActivityResult(req,res,data);
+        if(req==PICK_PPTX&&res==RESULT_OK&&data!=null&&data.getData()!=null)try{
+            List<Slide> imported=PptxTextReader.read(this,data.getData());slides.clear();slides.addAll(imported);current=0;currentFile=null;setPresenting(false);refresh();
+            toast("Imported "+slides.size()+" slides (text preview only).");
+        }catch(Exception e){new AlertDialog.Builder(this).setTitle("Could not open PPTX").setMessage(e.getMessage()).setPositiveButton("OK",null).show();}
     }
     private void chooseTimer() {
-        String[] choices={"1 minute","3 minutes","5 minutes","10 minutes"};
-        int[] secs={60,180,300,600};
-        new AlertDialog.Builder(this).setTitle("Classroom countdown").setItems(choices,(d,which)->{
-            slideView.setTimerSeconds(secs[which]);toast("Timer started");
-        }).show();
+        String[] choices={"1 minute","3 minutes","5 minutes","10 minutes"};int[] secs={60,180,300,600};
+        new AlertDialog.Builder(this).setTitle("Classroom countdown").setItems(choices,(d,n)->{canvas.setTimerSeconds(secs[n]);toast("Timer started.");}).show();
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private List<Slide> demoSlides() {
         List<Slide> list=new ArrayList<>();
-        Slide a=new Slide("Welcome to PowerPoint Lite");
-        a.paragraphs.add("An offline presentation and classroom teaching companion.");
-        a.paragraphs.add("Use the toolbar to try the laser pointer, pen, spotlight and timer.");
-        list.add(a);
-        Slide b=new Slide("Teaching tools");
-        b.paragraphs.add("Laser pointer: guide attention.");
-        b.paragraphs.add("Pen and highlighter: annotate the slide.");
-        b.paragraphs.add("Spotlight and magnifier: focus on details.");
-        b.paragraphs.add("Blackboard and whiteboard: write freely.");
-        list.add(b);
-        Slide c=new Slide("PPTX compatibility — Stage 1");
-        c.paragraphs.add("This prototype imports slide text from .pptx files.");
-        c.paragraphs.add("Full visual rendering, editing and saving back to PPTX are later development stages.");
-        list.add(c);
+        Slide a=new Slide("Welcome to PowerPoint Lite");a.paragraphs.add("Create and edit presentations offline.");a.paragraphs.add("Add slides, write text, duplicate, delete and save.");list.add(a);
+        Slide b=new Slide("Classroom teaching tools");b.paragraphs.add("Use the laser pointer, pen and highlighter.");b.paragraphs.add("Spotlight, magnifier, blackboard and whiteboard are available.");list.add(b);
+        Slide c=new Slide("PPTX compatibility");c.paragraphs.add("PPTX import currently provides a text preview.");c.paragraphs.add("Full visual rendering and PPTX export are future stages.");list.add(c);
         return list;
     }
 }
