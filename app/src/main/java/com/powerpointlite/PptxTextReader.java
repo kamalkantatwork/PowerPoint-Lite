@@ -56,6 +56,7 @@ public final class PptxTextReader {
             }
         }
 
+        long[] slideSize = readSlideSize(parts.get("ppt/presentation.xml"));
         List<String> orderedPaths = presentationSlideOrder(parts);
         if (orderedPaths.isEmpty()) {
             List<String> fallback = new ArrayList<>();
@@ -76,7 +77,7 @@ public final class PptxTextReader {
             byte[] xml = parts.get(path);
             if (xml != null) {
                 Slide slide=parseSlide(xml,number);
-                attachFirstImage(context,parts,path,slide,number);
+                attachFirstImage(context,parts,path,slide,number,slideSize[0],slideSize[1]);
                 slides.add(slide); number++;
             }
         }
@@ -128,8 +129,25 @@ public final class PptxTextReader {
     }
 
 
+    private static long[] readSlideSize(byte[] presentation) {
+        long width=12192000L, height=6858000L;
+        if(presentation==null) return new long[]{width,height};
+        try {
+            XmlPullParser parser=Xml.newPullParser(); parser.setInput(new ByteArrayInputStream(presentation),"UTF-8");
+            int event;
+            while((event=parser.next())!=XmlPullParser.END_DOCUMENT) {
+                if(event==XmlPullParser.START_TAG && "sldSz".equals(parser.getName())) {
+                    width=parseLong(parser.getAttributeValue(null,"cx"),width);
+                    height=parseLong(parser.getAttributeValue(null,"cy"),height);
+                    break;
+                }
+            }
+        } catch(Exception ignored) { }
+        return new long[]{Math.max(1,width),Math.max(1,height)};
+    }
+
     // Imports the first picture on each slide; the current slide model supports one image.
-    private static void attachFirstImage(Context context,Map<String,byte[]> parts,String slidePath,Slide slide,int number) {
+    private static void attachFirstImage(Context context,Map<String,byte[]> parts,String slidePath,Slide slide,int number,long slideWidth,long slideHeight) {
         String relPath=slidePath.substring(0,slidePath.lastIndexOf('/')+1)+"_rels/"+slidePath.substring(slidePath.lastIndexOf('/')+1)+".rels";
         byte[] relBytes=parts.get(relPath), slideBytes=parts.get(slidePath);
         if(relBytes==null || slideBytes==null) return;
@@ -166,10 +184,10 @@ public final class PptxTextReader {
             try(java.io.FileOutputStream stream=new java.io.FileOutputStream(output)) { stream.write(image); }
             slide.imagePath=output.getAbsolutePath();
             if(cx>0 && cy>0) {
-                slide.imageX=Math.max(0f,Math.min(.94f,(float)x/12192000f));
-                slide.imageY=Math.max(0f,Math.min(.94f,(float)y/6858000f));
-                slide.imageWidth=Math.max(.06f,Math.min(1f-slide.imageX,(float)cx/12192000f));
-                slide.imageHeight=Math.max(.06f,Math.min(1f-slide.imageY,(float)cy/6858000f));
+                slide.imageX=Math.max(0f,Math.min(.94f,(float)x/(float)slideWidth));
+                slide.imageY=Math.max(0f,Math.min(.94f,(float)y/(float)slideHeight));
+                slide.imageWidth=Math.max(.06f,Math.min(1f-slide.imageX,(float)cx/(float)slideWidth));
+                slide.imageHeight=Math.max(.06f,Math.min(1f-slide.imageY,(float)cy/(float)slideHeight));
             }
         } catch(Exception ignored) { }
     }
