@@ -2,6 +2,8 @@ package com.powerpointlite;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -19,6 +21,7 @@ public class SlideView extends View {
     private final List<Integer> inkColors = new ArrayList<>();
     private final List<Float> inkWidths = new ArrayList<>();
     private Slide slide = new Slide("Welcome to PowerPoint Lite");
+    private Bitmap slideImage;
     private Tool tool = Tool.NONE;
     private float pointerX = -100, pointerY = -100;
     private boolean pointerVisible = false;
@@ -33,6 +36,12 @@ public class SlideView extends View {
 
     public void setSlide(Slide s, int number, int count) {
         slide = s; slideNumber = number; slideCount = count;
+        slideImage=null;
+        if(s.imagePath!=null && !s.imagePath.isEmpty()) {
+            BitmapFactory.Options options=new BitmapFactory.Options();
+            options.inSampleSize=2;
+            slideImage=BitmapFactory.decodeFile(s.imagePath,options);
+        }
         ink.clear(); inkColors.clear(); inkWidths.clear(); invalidate();
     }
     public void setTool(Tool t) { tool = t; invalidate(); }
@@ -68,6 +77,15 @@ public class SlideView extends View {
         } else {
             p.setColor(Color.rgb(96,165,250)); p.setTextSize(Math.max(18,h*.05f));
             c.drawText("Content hidden — tap Reveal to show",left,y,p);
+        }
+        if(slideImage!=null && !slideImage.isRecycled()) {
+            float imageTop=Math.min(y+8,h*.70f);
+            float availableW=w*.55f, availableH=Math.max(40,h*.70f-imageTop);
+            float scale=Math.min(availableW/slideImage.getWidth(),availableH/slideImage.getHeight());
+            float imageW=slideImage.getWidth()*scale, imageH=slideImage.getHeight()*scale;
+            RectF imageRect=new RectF((w-imageW)/2,imageTop,(w+imageW)/2,imageTop+imageH);
+            p.setStyle(Paint.Style.FILL);
+            c.drawBitmap(slideImage,null,imageRect,p);
         }
         drawInk(c);
         p.setColor(darkMode?Color.LTGRAY:Color.GRAY); p.setTextSize(Math.max(11,h*.025f));
