@@ -123,9 +123,22 @@ public final class PptxTextReader {
 
     private static String normalizeSlideTarget(String target) {
         String value = target.replace('\\', '/');
-        while (value.startsWith("/")) value = value.substring(1);
-        if (value.startsWith("ppt/")) return value;
-        return "ppt/" + value;
+        List<String> segments = new ArrayList<>();
+        if (!value.startsWith("/")) segments.add("ppt");
+        for (String part : value.split("/")) {
+            if (part.length() == 0 || ".".equals(part)) continue;
+            if ("..".equals(part)) {
+                if (!segments.isEmpty()) segments.remove(segments.size() - 1);
+            } else {
+                segments.add(part);
+            }
+        }
+        StringBuilder normalized = new StringBuilder();
+        for (String part : segments) {
+            if (normalized.length() > 0) normalized.append('/');
+            normalized.append(part);
+        }
+        return normalized.toString();
     }
 
     private static int slideNumber(String path) {
