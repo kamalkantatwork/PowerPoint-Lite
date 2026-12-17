@@ -12,5 +12,6 @@ public class Slide {
     public int titleColor = Color.rgb(25,38,65);
     public int bodyColor = Color.rgb(55,65,81);
     public int layoutMode = 0;
+    public final List<SlideShape> shapes = new ArrayList<>();
     public Slide(String title) { this.title = title; }
 }
